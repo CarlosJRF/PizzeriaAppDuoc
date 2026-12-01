@@ -67,8 +67,19 @@ class Pizzeria(
     private val _catalogo: MutableStateFlow<List<ProductoDisponible>> = MutableStateFlow(calcularCatalogo())
     val catalogo: StateFlow<List<ProductoDisponible>> = _catalogo.asStateFlow()
 
+    private val _clientes: MutableStateFlow<List<Cliente>> = MutableStateFlow(clientes())
+    /** Listado de clientes que se actualiza al registrar uno nuevo. */
+    val listadoClientes: StateFlow<List<Cliente>> = _clientes.asStateFlow()
+
+    private val _pedidos: MutableStateFlow<List<Pedido>> = MutableStateFlow(pedidoServicio.todosLosPedidos())
+    /** Pedidos realizados (confirmados), del más antiguo al más reciente. */
+    val pedidos: StateFlow<List<Pedido>> = _pedidos.asStateFlow()
+
     /** Clientes registrados, del más antiguo al más reciente (los ids son correlativos). */
     fun clientes(): List<Cliente> = usuarioServicio.listar().filterIsInstance<Cliente>().sortedBy { it.id }
+
+    /** Recalcula el resumen de clientes y pedidos fuera del hilo principal y lo devuelve. */
+    suspend fun generarResumen(): ResumenSistema = operar { calcularResumen() }
 
     /** Registra un cliente (ver [UsuarioServicio.registrar]); lanza [ErrorNegocio] si los datos no son válidos. */
     suspend fun registrarCliente(
@@ -102,8 +113,19 @@ class Pizzeria(
             } finally {
                 _resumen.value = calcularResumen()
                 _catalogo.value = calcularCatalogo()
+                _clientes.value = clientes()
+                _pedidos.value = pedidoServicio.todosLosPedidos()
             }
         }
+    }
+
+    companion object {
+        /**
+         * Crea la pizzería en [despachador] (fuera del hilo principal): cargar los datos iniciales
+         * calcula hashes Argon2id, que tardan lo suficiente como para congelar la pantalla.
+         */
+        suspend fun crear(despachador: CoroutineDispatcher = Dispatchers.Default): Pizzeria =
+            withContext(despachador) { Pizzeria(despachador = despachador) }
     }
 
     private fun calcularResumen(): ResumenSistema {

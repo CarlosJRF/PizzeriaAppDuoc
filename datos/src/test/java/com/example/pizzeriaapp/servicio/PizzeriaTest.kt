@@ -86,4 +86,26 @@ class PizzeriaTest {
         assertEquals(pizzeria.inventarioServicio.disponibilidad(margarita), despues)
         assertTrue(antes != despues, "antes=$antes, después=$despues")
     }
+
+    @Test
+    fun `generar resumen devuelve los totales actuales`() = runTest {
+        val pizzeria = Pizzeria.crear(UnconfinedTestDispatcher(testScheduler))
+        val ana = pizzeria.registrarCliente("Ana Pérez", "ana@duoc.cl", "secreta1", "912345678", "Av. Siempre Viva 123")
+        pizzeria.realizarPedido(ana, margarita)
+
+        assertEquals(ResumenSistema(totalClientes = 1, totalPedidos = 1, ultimoCliente = "Ana Pérez"), pizzeria.generarResumen())
+    }
+
+    @Test
+    fun `los listados de clientes y pedidos se actualizan`() = runTest {
+        val pizzeria = Pizzeria(despachador = UnconfinedTestDispatcher(testScheduler))
+        assertTrue(pizzeria.listadoClientes.value.isEmpty())
+        assertTrue(pizzeria.pedidos.value.isEmpty())
+
+        val ana = pizzeria.registrarCliente("Ana Pérez", "ana@duoc.cl", "secreta1", "912345678", "Av. Siempre Viva 123")
+        val pedido = pizzeria.realizarPedido(ana, margarita)
+
+        assertEquals(listOf(ana), pizzeria.listadoClientes.value)
+        assertEquals(listOf(pedido), pizzeria.pedidos.value)
+    }
 }

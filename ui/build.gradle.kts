@@ -26,20 +26,22 @@ android {
 dependencies {
     api(project(":datos"))
 
-    // Jetpack Compose
+    // Jetpack Compose (Material 3 ya incluye foundation y animation: AnimatedVisibility, fadeIn/fadeOut)
     api(platform(libs.androidx.compose.bom))
-    api(libs.androidx.compose.ui)
-    api(libs.androidx.compose.ui.graphics)
-    api(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.activity.compose) // BackHandler
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ViewModel y LiveData
+    // ViewModel y LiveData (api: MainActivity crea el ViewModel)
     api(libs.androidx.lifecycle.viewmodel.ktx)
-    api(libs.androidx.lifecycle.livedata.ktx)
-    api(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.compose.runtime.livedata)
 
     // Coroutines en Android (Dispatchers.Main para viewModelScope)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
