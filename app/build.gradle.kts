@@ -37,6 +37,10 @@ android {
 }
 
 dependencies {
+    // Módulo de UI (que a su vez expone :datos y :utilidades)
+    implementation(project(":ui"))
+
+    // Jetpack Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -44,11 +48,14 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
-    // Argon2id para el hash de contraseñas (API ligera de Bouncy Castle, sin registrar un Provider)
-    implementation(libs.bouncycastle.bcprov)
+
+    // ViewModel, LiveData y Coroutines
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    testImplementation(libs.junit)
-    testImplementation(libs.kotlin.test.junit)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
