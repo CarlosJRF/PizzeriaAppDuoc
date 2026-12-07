@@ -1,7 +1,7 @@
-package com.example.pizzeriaapp.repositorio
+package com.example.pizzeriaapp.fuente
 
-/** Cantidad disponible por nombre de ingrediente. Las reglas de negocio están en InventarioServicio. */
-class StockRepositorio(stockInicial: Map<String, Int> = emptyMap()) {
+/** Fuente de datos local del inventario: cantidad disponible por nombre de ingrediente. Las reglas de negocio están en InventarioServicio. */
+class StockEnMemoria(stockInicial: Map<String, Int> = emptyMap()) {
     private val stock: MutableMap<String, Int> = stockInicial.toMutableMap()
 
     init {

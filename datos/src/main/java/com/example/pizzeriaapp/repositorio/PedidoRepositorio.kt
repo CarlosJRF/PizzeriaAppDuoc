@@ -1,26 +1,22 @@
 package com.example.pizzeriaapp.repositorio
 
+import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.Producto
+import kotlinx.coroutines.flow.StateFlow
 
-class PedidoRepositorio {
-    private val pedidos: MutableMap<Int, Pedido> = mutableMapOf<Int, Pedido>()
-    private var ultimoId: Int = 0
+/** Acceso a los pedidos para los ViewModels (ver [ClienteRepositorio] sobre el uso de interfaces). */
+interface PedidoRepositorio {
 
-    fun siguienteId(): Int = ++ultimoId
+    /** Pedidos confirmados, del más antiguo al más reciente. Vacío hasta que se cargan los datos. */
+    val pedidos: StateFlow<List<Pedido>>
 
-    fun guardar(pedido: Pedido) {
-        pedidos[pedido.id] = pedido
-        ultimoId = maxOf(ultimoId, pedido.id)
-    }
+    /** Carga los datos si todavía no están cargados y actualiza [pedidos]. */
+    suspend fun cargar()
 
-    fun buscarPorId(id: Int): Pedido? = pedidos[id]
-
-    fun eliminar(id: Int) {
-        pedidos.remove(id)
-    }
-
-    fun listarPorCliente(idCliente: Int): List<Pedido> =
-        listar().filter { it.cliente.id == idCliente }
-
-    fun listar(): List<Pedido> = pedidos.values.sortedBy { it.id }
+    /**
+     * Crea y confirma un pedido de [cantidad] x [producto] para [cliente]: verifica el stock y descuenta
+     * los ingredientes. Lanza ErrorNegocio si no se puede; en ese caso no deja un carrito a medias.
+     */
+    suspend fun realizarPedido(cliente: Cliente, producto: Producto, cantidad: Int = 1): Pedido
 }

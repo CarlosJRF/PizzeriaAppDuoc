@@ -1,10 +1,10 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.ProductosEnMemoria
+import com.example.pizzeriaapp.fuente.StockEnMemoria
 import com.example.pizzeriaapp.modelo.Bebida
 import com.example.pizzeriaapp.modelo.Pizza
 import com.example.pizzeriaapp.modelo.Producto
-import com.example.pizzeriaapp.repositorio.ProductoRepositorio
-import com.example.pizzeriaapp.repositorio.StockRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -17,8 +17,8 @@ class InventarioServicioTest {
     private val pizza = Pizza(1, "Margarita", 9990, ingredientes = mapOf("Masa" to 1, "Queso" to 2))
     private val bebida = Bebida(2, "Agua", 1290)
     private val inventario = InventarioServicio(
-        ProductoRepositorio(listOf(pizza, bebida)),
-        StockRepositorio(mapOf("Masa" to 5, "Queso" to 6, "Agua" to 0)),
+        ProductosEnMemoria(listOf(pizza, bebida)),
+        StockEnMemoria(mapOf("Masa" to 5, "Queso" to 6, "Agua" to 0)),
     )
 
     @Test

@@ -1,4 +1,5 @@
-// Módulo de UI: pantallas con Jetpack Compose, tema y ViewModel que conecta la lógica de :datos.
+// Módulo de UI (Vista y ViewModel de MVVM): pantallas con Jetpack Compose, tema y los ViewModels
+// (MainViewModel, RegistroViewModel, ConsultaViewModel) que usan los repositorios de :datos.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
@@ -12,6 +13,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -34,7 +36,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ViewModel y LiveData (api: MainActivity crea el ViewModel)
+    // ViewModel y LiveData (api: MainActivity crea los ViewModels)
     api(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.compose.runtime.livedata)
@@ -44,4 +46,10 @@ dependencies {
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    // Pruebas de las vistas en un emulador o dispositivo (src/androidTest)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

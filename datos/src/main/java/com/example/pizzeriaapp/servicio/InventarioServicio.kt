@@ -1,32 +1,33 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.ProductosEnMemoria
+import com.example.pizzeriaapp.fuente.StockEnMemoria
 import com.example.pizzeriaapp.modelo.Producto
-import com.example.pizzeriaapp.repositorio.ProductoRepositorio
-import com.example.pizzeriaapp.repositorio.StockRepositorio
+import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.util.ErrorNegocio
 
 /** Inventario por ingredientes: los productos se pueden vender mientras alcancen sus ingredientes. */
 class InventarioServicio(
-    private val productoRepositorio: ProductoRepositorio,
-    private val stockRepositorio: StockRepositorio,
+    private val productos: ProductosEnMemoria,
+    private val stock: StockEnMemoria,
 ) {
 
     companion object {
-        const val UMBRAL_STOCK_BAJO = 5
+        const val UMBRAL_STOCK_BAJO = ProductoDisponible.UMBRAL_STOCK_BAJO
     }
 
     /** Comprobar y descontar ocurren dentro del mismo bloque sincronizado: nadie cambia el stock entre medio. */
     private val cerrojo: Any = Any()
 
-    fun catalogo(): List<Producto> = productoRepositorio.listar()
+    fun catalogo(): List<Producto> = productos.listar()
 
     fun buscarProducto(id: Int): Producto =
-        productoRepositorio.buscarPorId(id) ?: throw ErrorNegocio("No existe un producto con id $id")
+        productos.buscarPorId(id) ?: throw ErrorNegocio("No existe un producto con id $id")
 
     /** Ingredientes del inventario con su cantidad disponible. */
-    fun ingredientes(): Map<String, Int> = stockRepositorio.listar()
+    fun ingredientes(): Map<String, Int> = stock.listar()
 
-    fun stockDe(ingrediente: String): Int = stockRepositorio.obtener(ingrediente)
+    fun stockDe(ingrediente: String): Int = stock.obtener(ingrediente)
 
     fun ingredientesConStockBajo(): List<String> =
         ingredientes().filter { it.value <= UMBRAL_STOCK_BAJO }.keys.toList()
@@ -59,15 +60,14 @@ class InventarioServicio(
 
     fun tieneStockBajo(producto: Producto): Boolean = unidadesDisponibles(producto) <= UMBRAL_STOCK_BAJO
 
+    /** Producto con las unidades que se pueden preparar con el stock actual. */
+    fun conDisponibilidad(producto: Producto): ProductoDisponible = ProductoDisponible(producto, unidadesDisponibles(producto))
+
+    /** Catálogo completo con la disponibilidad de cada producto. */
+    fun catalogoDisponible(): List<ProductoDisponible> = catalogo().map(::conDisponibilidad)
+
     /** Texto de disponibilidad para el catálogo: agotado, stock bajo o unidades que se pueden preparar. */
-    fun disponibilidad(producto: Producto): String {
-        val unidades: Int = unidadesDisponibles(producto)
-        return when {
-            unidades == 0 -> "AGOTADO"
-            unidades <= UMBRAL_STOCK_BAJO -> "¡Quedan $unidades!"
-            else -> "stock: $unidades"
-        }
-    }
+    fun disponibilidad(producto: Producto): String = conDisponibilidad(producto).disponibilidad
 
     fun nivelDe(ingrediente: String, necesario: Int): NivelIngrediente {
         val disponible: Int = stockDe(ingrediente)
@@ -133,7 +133,7 @@ class InventarioServicio(
     /** Devuelve al inventario los ingredientes de los productos (por ejemplo, al cancelar un pedido). */
     fun devolver(cantidades: Map<Producto, Int>) {
         synchronized(cerrojo) {
-            stockRepositorio.aplicar(necesarios(cantidades))
+            stock.aplicar(necesarios(cantidades))
         }
     }
 
@@ -142,7 +142,7 @@ class InventarioServicio(
         if (cantidad == 0) throw ErrorNegocio("La cantidad debe ser mayor a 0")
         if (ingrediente !in ingredientes()) throw ErrorNegocio("No existe el ingrediente $ingrediente")
         synchronized(cerrojo) {
-            stockRepositorio.aplicar(mapOf(ingrediente to cantidad))
+            stock.aplicar(mapOf(ingrediente to cantidad))
         }
     }
 
@@ -151,7 +151,7 @@ class InventarioServicio(
         synchronized(cerrojo) {
             val faltantes: List<IngredienteFaltante> = faltantesDe(necesarios)
             if (faltantes.isNotEmpty()) throw StockInsuficiente(faltantes, mensajeFaltantes(faltantes))
-            stockRepositorio.aplicar(necesarios.mapValues { (_, cantidad) -> -cantidad })
+            stock.aplicar(necesarios.mapValues { (_, cantidad) -> -cantidad })
         }
     }
 }

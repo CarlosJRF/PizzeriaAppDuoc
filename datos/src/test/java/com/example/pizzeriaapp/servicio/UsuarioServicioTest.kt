@@ -1,9 +1,9 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.DatosIniciales
+import com.example.pizzeriaapp.fuente.UsuariosEnMemoria
 import com.example.pizzeriaapp.modelo.Administrador
 import com.example.pizzeriaapp.modelo.ContactoPredeterminado
-import com.example.pizzeriaapp.repositorio.DatosIniciales
-import com.example.pizzeriaapp.repositorio.UsuarioRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -14,7 +14,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class UsuarioServicioTest {
-    private val servicio = UsuarioServicio(UsuarioRepositorio(listOf(DatosIniciales.admin)))
+    private val servicio = UsuarioServicio(UsuariosEnMemoria(listOf(DatosIniciales.admin)))
 
     private fun registrarAna(
         nombre: String = "Ana Pérez",

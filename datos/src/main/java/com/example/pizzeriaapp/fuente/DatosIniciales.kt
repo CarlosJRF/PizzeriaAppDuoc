@@ -1,7 +1,7 @@
-package com.example.pizzeriaapp.repositorio
+package com.example.pizzeriaapp.fuente
 
-import com.example.pizzeriaapp.modelo.Administrador
 import com.example.pizzeriaapp.modelo.Acompanamiento
+import com.example.pizzeriaapp.modelo.Administrador
 import com.example.pizzeriaapp.modelo.Bebida
 import com.example.pizzeriaapp.modelo.Combo
 import com.example.pizzeriaapp.modelo.Pizza
@@ -10,7 +10,7 @@ import com.example.pizzeriaapp.modelo.Repartidor
 import com.example.pizzeriaapp.modelo.Tamano
 import com.example.pizzeriaapp.util.Seguridad
 
-/** Datos precargados al iniciar la app (no hay persistencia todavía). */
+/** Datos precargados en las fuentes locales al iniciar la app (no hay persistencia todavía). */
 object DatosIniciales {
     val admin: Administrador = Administrador(
         id = 1,

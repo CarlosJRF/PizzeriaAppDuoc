@@ -1,6 +1,6 @@
 package com.example.pizzeriaapp.modelo
 
-import com.example.pizzeriaapp.repositorio.DatosIniciales
+import com.example.pizzeriaapp.fuente.DatosIniciales
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

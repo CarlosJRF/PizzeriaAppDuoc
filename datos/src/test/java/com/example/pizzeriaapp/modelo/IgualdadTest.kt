@@ -1,6 +1,6 @@
 package com.example.pizzeriaapp.modelo
 
-import com.example.pizzeriaapp.repositorio.ProductoRepositorio
+import com.example.pizzeriaapp.fuente.ProductosEnMemoria
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,11 +33,11 @@ class IgualdadTest {
 
     @Test
     fun `el catalogo rechaza productos repetidos`() {
-        val repositorio = ProductoRepositorio(listOf(Bebida(1, "Agua", 1290)))
+        val repositorio = ProductosEnMemoria(listOf(Bebida(1, "Agua", 1290)))
         assertFalse(repositorio.agregar(Bebida(2, "agua", 990)))      // mismo producto
         assertFalse(repositorio.agregar(Acompanamiento(1, "Papas", 2990))) // id repetido
         assertTrue(repositorio.agregar(Acompanamiento(3, "Agua", 990)))  // otra categoría
         assertEquals(2, repositorio.listar().size)
-        assertFailsWith<IllegalArgumentException> { ProductoRepositorio(listOf(Bebida(1, "Agua", 1), Bebida(2, "Agua", 2))) }
+        assertFailsWith<IllegalArgumentException> { ProductosEnMemoria(listOf(Bebida(1, "Agua", 1), Bebida(2, "Agua", 2))) }
     }
 }
