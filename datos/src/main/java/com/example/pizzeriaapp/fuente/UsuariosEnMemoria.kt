@@ -1,8 +1,12 @@
-package com.example.pizzeriaapp.repositorio
+package com.example.pizzeriaapp.fuente
 
 import com.example.pizzeriaapp.modelo.Usuario
 
-class UsuarioRepositorio(usuariosIniciales: List<Usuario> = emptyList()) {
+/**
+ * Fuente de datos local de usuarios (clientes y administrador): una lista en memoria.
+ * Solo guarda y busca; las reglas de registro e inicio de sesión están en UsuarioServicio.
+ */
+class UsuariosEnMemoria(usuariosIniciales: List<Usuario> = emptyList()) {
     private val usuarios: MutableMap<Int, Usuario> = mutableMapOf<Int, Usuario>()
     private var ultimoId: Int = 0
 

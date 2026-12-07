@@ -1,29 +1,17 @@
 package com.example.pizzeriaapp.repositorio
 
-import com.example.pizzeriaapp.modelo.Categoria
-import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.ProductoDisponible
+import kotlinx.coroutines.flow.StateFlow
 
-/** Catálogo de productos. No admite productos repetidos (mismo nombre y categoría, ver Producto.equals). */
-class ProductoRepositorio(productosIniciales: List<Producto>) {
-    private val productos: MutableMap<Int, Producto> = linkedMapOf()
+/** Acceso al catálogo de productos para los ViewModels (ver [ClienteRepositorio] sobre el uso de interfaces). */
+interface ProductoRepositorio {
 
-    init {
-        productosIniciales.forEach { producto ->
-            require(agregar(producto)) { "Producto repetido en el catálogo: $producto" }
-        }
-    }
+    /** Catálogo con la disponibilidad de cada producto según el stock actual. Vacío hasta que se cargan los datos. */
+    val catalogo: StateFlow<List<ProductoDisponible>>
 
-    /** Agrega el producto si no hay otro igual ni otro con su id; devuelve false si lo rechaza. */
-    fun agregar(producto: Producto): Boolean {
-        if (producto in productos.values || producto.id in productos) return false
-        productos[producto.id] = producto
-        return true
-    }
+    /** Carga los datos si todavía no están cargados y actualiza [catalogo]. */
+    suspend fun cargar()
 
-    fun buscarPorId(id: Int): Producto? = productos[id]
-
-    fun listar(): List<Producto> = productos.values.sortedBy { it.id }
-
-    fun listarPorCategoria(categoria: Categoria): List<Producto> =
-        listar().filter { it.categoria == categoria }
+    /** ¿Está vigente hoy la promoción de temporada? */
+    fun promocionVigente(): Boolean
 }

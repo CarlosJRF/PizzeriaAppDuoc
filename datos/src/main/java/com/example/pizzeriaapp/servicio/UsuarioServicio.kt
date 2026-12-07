@@ -1,14 +1,14 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.UsuariosEnMemoria
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.ContactoPredeterminado
 import com.example.pizzeriaapp.modelo.Usuario
-import com.example.pizzeriaapp.repositorio.UsuarioRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import com.example.pizzeriaapp.util.Seguridad
 import com.example.pizzeriaapp.util.Validaciones
 
-class UsuarioServicio(private val repositorio: UsuarioRepositorio) {
+class UsuarioServicio(private val usuarios: UsuariosEnMemoria) {
 
     companion object {
         const val LARGO_MINIMO_PASSWORD = 6
@@ -39,7 +39,7 @@ class UsuarioServicio(private val repositorio: UsuarioRepositorio) {
         val emailValidado: String = validarEmail(email)
 
         if (nombre.isBlank()) throw ErrorNegocio("El nombre es obligatorio")
-        val emailOcupado: Boolean = repositorio.buscarPorEmail(emailValidado) != null
+        val emailOcupado: Boolean = usuarios.buscarPorEmail(emailValidado) != null
         if (emailOcupado && emailValidado == ContactoPredeterminado.EMAIL) {
             throw ErrorNegocio(
                 "El email no tiene un formato válido y ya hay un usuario con ${ContactoPredeterminado.EMAIL}; ingresa un email correcto",
@@ -47,7 +47,7 @@ class UsuarioServicio(private val repositorio: UsuarioRepositorio) {
         }
         // Cliente provisorio solo para comparar: equals usa nombre y email (ver Cliente.equals).
         val candidato: Cliente = Cliente(0, nombre.trim(), emailValidado, passwordHash = "", telefono = "", direccion = "")
-        if (candidato in repositorio.listar()) {
+        if (candidato in usuarios.listar()) {
             throw ErrorNegocio("Ya existe un cliente registrado con el nombre ${candidato.nombre} y el email ${candidato.email}")
         }
         // Otra persona con el mismo email: no se permite porque el email es el usuario para iniciar sesión.
@@ -58,21 +58,24 @@ class UsuarioServicio(private val repositorio: UsuarioRepositorio) {
         if (direccion.isBlank()) throw ErrorNegocio("La dirección es obligatoria")
 
         val cliente: Cliente = Cliente(
-            id = repositorio.siguienteId(),
+            id = usuarios.siguienteId(),
             nombre = nombre.trim(),
             email = emailValidado,
             passwordHash = Seguridad.hashPassword(password),
             telefono = validarTelefono(telefono),
             direccion = direccion.trim(),
         )
-        repositorio.guardar(cliente)
+        usuarios.guardar(cliente)
         return cliente
     }
 
-    fun listar(): List<Usuario> = repositorio.listar()
+    fun listar(): List<Usuario> = usuarios.listar()
+
+    /** Solo los clientes (sin el administrador), del más antiguo al más reciente: los ids son correlativos. */
+    fun clientes(): List<Cliente> = listar().filterIsInstance<Cliente>().sortedBy { it.id }
 
     fun iniciarSesion(email: String, password: String): Usuario {
-        val usuario: Usuario? = repositorio.buscarPorEmail(email)
+        val usuario: Usuario? = usuarios.buscarPorEmail(email)
         if (usuario == null) {
             // Se verifica igual contra un hash de relleno para que un email inexistente tarde lo mismo
             // que una contraseña incorrecta y no se pueda saber qué emails están registrados.

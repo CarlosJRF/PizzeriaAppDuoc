@@ -1,14 +1,14 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.PedidosEnMemoria
+import com.example.pizzeriaapp.fuente.ProductosEnMemoria
+import com.example.pizzeriaapp.fuente.StockEnMemoria
 import com.example.pizzeriaapp.modelo.Bebida
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Pizza
 import com.example.pizzeriaapp.modelo.Producto
-import com.example.pizzeriaapp.repositorio.PedidoRepositorio
-import com.example.pizzeriaapp.repositorio.ProductoRepositorio
-import com.example.pizzeriaapp.repositorio.StockRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import java.time.Clock
 import java.time.Instant
@@ -29,10 +29,10 @@ class PedidoServicioTest {
     /** Reloj fijo fuera del periodo de promoción, para que los totales no dependan del día. */
     private val reloj: Clock = Clock.fixed(Instant.parse("2026-10-15T15:00:00Z"), ZoneId.of("America/Santiago"))
     private val inventario = InventarioServicio(
-        ProductoRepositorio(listOf(pizza, bebida)),
-        StockRepositorio(mapOf("Masa" to 10, "Queso" to 3, "Agua" to 10)),
+        ProductosEnMemoria(listOf(pizza, bebida)),
+        StockEnMemoria(mapOf("Masa" to 10, "Queso" to 3, "Agua" to 10)),
     )
-    private val servicio = PedidoServicio(PedidoRepositorio(), inventario, reloj)
+    private val servicio = PedidoServicio(PedidosEnMemoria(), inventario, reloj)
 
     @Test
     fun `el carrito se reutiliza mientras no se confirme`() {

@@ -1,10 +1,10 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.fuente.PedidosEnMemoria
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
-import com.example.pizzeriaapp.repositorio.PedidoRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import com.example.pizzeriaapp.util.Formato
 import com.example.pizzeriaapp.util.Validaciones
@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 
 /** [reloj] da la fecha de los pedidos; en los tests se fija para no depender del día (promociones por fecha). */
 class PedidoServicio(
-    private val pedidoRepositorio: PedidoRepositorio,
+    private val pedidos: PedidosEnMemoria,
     private val inventario: InventarioServicio,
     private val reloj: Clock = Clock.systemDefaultZone(),
 ) {
@@ -22,7 +22,7 @@ class PedidoServicio(
     /** Devuelve el carrito (pedido sin confirmar) del usuario, o crea uno nuevo si no tiene. */
     fun pedidoActual(cliente: Cliente): Pedido =
         pedidosDe(cliente).find { it.estado == null }
-            ?: Pedido(pedidoRepositorio.siguienteId(), cliente, LocalDateTime.now(reloj)).also { pedidoRepositorio.guardar(it) }
+            ?: Pedido(pedidos.siguienteId(), cliente, LocalDateTime.now(reloj)).also { pedidos.guardar(it) }
 
     /** Unidades que todavía se pueden agregar: lo que alcanza con los ingredientes que no usa ya el pedido. */
     fun disponibleParaAgregar(pedido: Pedido, producto: Producto): Int =
@@ -92,16 +92,16 @@ class PedidoServicio(
             EstadoPedido.LISTO, EstadoPedido.EN_CAMINO ->
                 throw ErrorNegocio("El pedido #${pedido.id} ya está ${pedido.estadoVisible.lowercase()} y no se puede cancelar")
         }
-        pedidoRepositorio.eliminar(pedido.id)
+        pedidos.eliminar(pedido.id)
     }
 
     fun buscarPedido(id: Int): Pedido =
-        pedidoRepositorio.buscarPorId(id) ?: throw ErrorNegocio("No existe un pedido con id $id")
+        pedidos.buscarPorId(id) ?: throw ErrorNegocio("No existe un pedido con id $id")
 
-    fun pedidosDe(cliente: Cliente): List<Pedido> = pedidoRepositorio.listarPorCliente(cliente.id)
+    fun pedidosDe(cliente: Cliente): List<Pedido> = pedidos.listarPorCliente(cliente.id)
 
     /** Todos los pedidos confirmados (sin carritos). */
-    fun todosLosPedidos(): List<Pedido> = pedidoRepositorio.listar().filter { it.estado != null }
+    fun todosLosPedidos(): List<Pedido> = pedidos.listar().filter { it.estado != null }
 
     /** Pedidos confirmados en la fecha indicada, como arreglo para el reporte diario. */
     fun pedidosDelDia(fecha: LocalDate = LocalDate.now(reloj)): Array<Pedido> =

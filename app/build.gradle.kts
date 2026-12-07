@@ -36,7 +36,7 @@ android {
 }
 
 dependencies {
-    // Módulo de UI: pantallas, ViewModel y (a través de él) los módulos :datos y :utilidades
+    // Módulo de UI: pantallas, ViewModels y (a través de él) los módulos :datos y :utilidades
     implementation(project(":ui"))
     // setContent { } para mostrar Compose en la Activity
     implementation(libs.androidx.activity.compose)

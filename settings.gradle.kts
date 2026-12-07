@@ -26,8 +26,8 @@ rootProject.name = "PizzeriaApp"
 
 // Estructura modular:
 //  :app         -> aplicación Android (MainActivity, punto de entrada)
-//  :ui          -> pantallas con Jetpack Compose, tema y ViewModel
-//  :datos       -> Cliente, Producto, Pedido, repositorios y servicios (costos, validaciones, listas)
+//  :ui          -> MVVM: Vista (pantallas Jetpack Compose) y ViewModel (Main, Registro, Consulta)
+//  :datos       -> MVVM: Modelo (entidades, fuentes de datos locales, servicios de negocio y repositorios)
 //  :utilidades  -> funciones generales: validaciones, errores de negocio, formato y seguridad
 include(":app")
 include(":ui")
