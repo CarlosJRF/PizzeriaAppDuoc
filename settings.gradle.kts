@@ -25,8 +25,8 @@ dependencyResolutionManagement {
 rootProject.name = "PizzeriaApp"
 
 // Estructura modular:
-//  :app         -> aplicación Android (MainActivity, punto de entrada)
-//  :ui          -> MVVM: Vista (pantallas Jetpack Compose) y ViewModel (Main, Registro, Consulta)
+//  :app         -> aplicación Android: Activities, Service, Content Provider, Broadcast Receiver e intents
+//  :ui          -> MVVM: Vista (pantallas Jetpack Compose, Material 3) y ViewModels
 //  :datos       -> MVVM: Modelo (entidades, fuentes de datos locales, servicios de negocio y repositorios)
 //  :utilidades  -> funciones generales: validaciones, errores de negocio, formato y seguridad
 include(":app")

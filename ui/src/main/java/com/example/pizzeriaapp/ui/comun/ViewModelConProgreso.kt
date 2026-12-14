@@ -39,6 +39,11 @@ abstract class ViewModelConProgreso(private val tiempoMinimoProgresoMs: Long) : 
         _aviso.value = null
     }
 
+    /** Publica un aviso sin pasar por una operación con progreso (por ejemplo, al abrir un enlace). */
+    protected fun avisar(aviso: Aviso) {
+        _aviso.value = aviso
+    }
+
     /** Copia cada valor de [origen] (por ejemplo, un StateFlow de un repositorio) en [destino]. */
     protected fun <T> observar(origen: Flow<T>, destino: MutableLiveData<T>) {
         viewModelScope.launch { origen.collect { destino.value = it } }

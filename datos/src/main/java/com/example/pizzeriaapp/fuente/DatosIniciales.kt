@@ -60,11 +60,13 @@ object DatosIniciales {
         Acompanamiento(17, "Papas fritas", 2990),
     ) + combos
 
-    val repartidores: List<Repartidor> = listOf(
-        Repartidor(1, "Pedro Soto", "+56911111111", "pedro@duocpizza.cl", 2.5),
-        Repartidor(2, "Camila Rojas", "+56922222222", "camila@duocpizza.cl", 0.8),
-        Repartidor(3, "Diego Muñoz", "+56933333333", "diego@duocpizza.cl", 4.1),
-    )
+    /** Repartidores iniciales; cada llamada crea instancias nuevas porque su disponibilidad cambia al repartir. */
+    val repartidores: List<Repartidor>
+        get() = listOf(
+            Repartidor(1, "Pedro Soto", "+56911111111", "pedro@duocpizza.cl", 2.5),
+            Repartidor(2, "Camila Rojas", "+56922222222", "camila@duocpizza.cl", 0.8),
+            Repartidor(3, "Diego Muñoz", "+56933333333", "diego@duocpizza.cl", 4.1),
+        )
 
     /** Inventario inicial: nombre del ingrediente -> cantidad disponible. */
     val ingredientes: Map<String, Int> = mapOf(

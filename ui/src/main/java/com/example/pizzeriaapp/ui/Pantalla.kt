@@ -1,9 +1,14 @@
 package com.example.pizzeriaapp.ui
 
-/** Pantallas de la app; el menú de la barra superior navega entre ellas. */
+/**
+ * Pantallas de la app. Cada una vive en su propia Activity (módulo :app); la vista solo avisa a qué
+ * pantalla quiere ir y la Activity la abre con un intent explícito.
+ */
 enum class Pantalla(val titulo: String) {
     INICIO("Pizzería"),
-    CLIENTES("Clientes"),
-    PRODUCTOS("Productos"),
+    NUEVO_PEDIDO("Nuevo pedido"),
     PEDIDOS("Pedidos"),
+    CLIENTES("Clientes"),
+    REPARTIDORES("Repartidores"),
+    PRODUCTOS("Productos"),
 }

@@ -1,58 +1,66 @@
 package com.example.pizzeriaapp.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val EsquemaClaro: ColorScheme = lightColorScheme(
+    primary = Tomate,
+    onPrimary = SobreTomate,
+    primaryContainer = TomateSuave,
+    onPrimaryContainer = SobreTomateSuave,
+    secondary = Naranja,
+    onSecondary = SobreNaranja,
+    secondaryContainer = NaranjaSuave,
+    onSecondaryContainer = SobreNaranjaSuave,
+    tertiary = Mostaza,
+    onTertiary = SobreMostaza,
+    tertiaryContainer = Queso,
+    onTertiaryContainer = SobreQueso,
+    background = Crema,
+    onBackground = SobreCrema,
+    surface = Crema,
+    onSurface = SobreCrema,
+    surfaceVariant = CremaVariante,
+    onSurfaceVariant = SobreCremaVariante,
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val EsquemaOscuro: ColorScheme = darkColorScheme(
+    primary = TomateClaro,
+    onPrimary = SobreTomateClaro,
+    primaryContainer = TomateOscuro,
+    onPrimaryContainer = SobreTomateOscuro,
+    secondary = NaranjaClaro,
+    onSecondary = SobreNaranjaClaro,
+    secondaryContainer = NaranjaOscuro,
+    onSecondaryContainer = SobreNaranjaOscuro,
+    tertiary = QuesoClaro,
+    onTertiary = SobreQuesoClaro,
+    tertiaryContainer = QuesoOscuro,
+    onTertiaryContainer = SobreQuesoOscuro,
+    background = Horno,
+    onBackground = SobreHorno,
+    surface = Horno,
+    onSurface = SobreHorno,
+    surfaceVariant = HornoVariante,
+    onSurfaceVariant = SobreHornoVariante,
 )
 
+/**
+ * Tema Material 3 de la app con la paleta cálida de la pizzería (claro y oscuro). No usa el color dinámico
+ * de Android 12+ para que la identidad de la marca (rojo, naranja y amarillo) se vea igual en todos los equipos.
+ */
 @Composable
 fun PizzeriaAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) EsquemaOscuro else EsquemaClaro,
         typography = Typography,
-        content = content
+        content = content,
     )
 }

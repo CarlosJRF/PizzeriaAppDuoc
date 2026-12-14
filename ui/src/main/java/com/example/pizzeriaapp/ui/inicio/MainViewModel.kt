@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pizzeriaapp.modelo.Cliente
-import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.FichaPedido
 import com.example.pizzeriaapp.repositorio.ClienteRepositorio
 import com.example.pizzeriaapp.repositorio.ContenedorRepositorios
 import com.example.pizzeriaapp.repositorio.PedidoRepositorio
@@ -23,7 +23,7 @@ data class ResumenSistema(
     val ultimoCliente: String?,
 ) {
     companion object {
-        fun de(clientes: List<Cliente>, pedidos: List<Pedido>): ResumenSistema =
+        fun de(clientes: List<Cliente>, pedidos: List<FichaPedido>): ResumenSistema =
             ResumenSistema(totalClientes = clientes.size, totalPedidos = pedidos.size, ultimoCliente = clientes.lastOrNull()?.nombre)
     }
 

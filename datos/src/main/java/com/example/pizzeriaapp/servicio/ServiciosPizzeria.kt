@@ -6,6 +6,7 @@ import com.example.pizzeriaapp.fuente.ProductosEnMemoria
 import com.example.pizzeriaapp.fuente.StockEnMemoria
 import com.example.pizzeriaapp.fuente.UsuariosEnMemoria
 import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.Repartidor
 import com.example.pizzeriaapp.modelo.Usuario
 import java.time.Clock
 
@@ -20,9 +21,11 @@ class ServiciosPizzeria(
     usuariosIniciales: List<Usuario> = listOf(DatosIniciales.admin),
     productosIniciales: List<Producto> = DatosIniciales.productos,
     stockInicial: Map<String, Int> = DatosIniciales.ingredientes,
+    repartidoresIniciales: List<Repartidor> = DatosIniciales.repartidores,
     reloj: Clock = Clock.systemDefaultZone(),
 ) {
     val usuarios: UsuarioServicio = UsuarioServicio(UsuariosEnMemoria(usuariosIniciales))
     val inventario: InventarioServicio = InventarioServicio(ProductosEnMemoria(productosIniciales), StockEnMemoria(stockInicial))
     val pedidos: PedidoServicio = PedidoServicio(PedidosEnMemoria(), inventario, reloj)
+    val reparto: RepartoServicio = RepartoServicio(repartidoresIniciales)
 }

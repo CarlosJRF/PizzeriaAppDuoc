@@ -1,8 +1,9 @@
 package com.example.pizzeriaapp.servicio
 
+import com.example.pizzeriaapp.modelo.FichaPedido
 import com.example.pizzeriaapp.modelo.Pedido
 
-/** Arma las notificaciones para el cliente de un pedido. Por ahora se muestran en consola. */
+/** Arma los textos de las notificaciones para el cliente de un pedido. */
 object Notificador {
 
     /** Texto de la notificación sobre el estado del pedido, o null si el cliente no tiene un email válido. */
@@ -11,4 +12,20 @@ object Notificador {
             val novedad: String = if (pedido.entregado) "fue entregado" else "está ${pedido.estadoVisible.lowercase()}"
             "✉ Notificación a $email: tu pedido #${pedido.id} $novedad"
         }
+
+    /** Título de la notificación de seguimiento, o null si el pedido no está en camino ni entregado. */
+    fun tituloSeguimiento(pedido: FichaPedido): String? = when {
+        pedido.entregado -> "¡Tu pedido #${pedido.id} llegó!"
+        pedido.enCamino -> "Tu pedido #${pedido.id} va en camino"
+        else -> null
+    }
+
+    /** Texto de la notificación de seguimiento para el cliente, o null si no corresponde avisar. */
+    fun mensajeSeguimiento(pedido: FichaPedido): String? = when {
+        pedido.entregado -> "Hola ${pedido.cliente.nombre}, ${pedido.repartidor ?: "nuestro repartidor"} entregó tu pedido " +
+            "(${pedido.detalle}). ¡Buen provecho!"
+        pedido.enCamino -> "Hola ${pedido.cliente.nombre}, ${pedido.repartidor} lleva tu pedido (${pedido.detalle}) " +
+            "a ${pedido.cliente.direccion.ifBlank { "tu dirección" }}."
+        else -> null
+    }
 }

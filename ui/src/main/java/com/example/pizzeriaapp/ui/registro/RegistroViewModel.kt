@@ -7,8 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.ContactoPredeterminado
-import com.example.pizzeriaapp.modelo.Pedido
-import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.FichaPedido
 import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.repositorio.ClienteRepositorio
 import com.example.pizzeriaapp.repositorio.ContenedorRepositorios
@@ -35,7 +34,7 @@ data class FormularioCliente(
 
 /**
  * Lógica de presentación de los formularios de registro: el de clientes (estado del formulario,
- * registro y advertencias) y el de pedidos (cliente elegido, catálogo para pedir y pedidos realizados).
+ * registro y advertencias) y el de pedidos (cliente, producto, cantidad y notas, validados en tiempo real).
  */
 class RegistroViewModel(
     private val clienteRepositorio: ClienteRepositorio,
@@ -63,34 +62,38 @@ class RegistroViewModel(
     private val _clientes: MutableLiveData<List<Cliente>> = MutableLiveData(emptyList())
     val clientes: LiveData<List<Cliente>> = _clientes
 
-    // -------------------------------------------------------------------------------- Registro de pedidos
+    // -------------------------------------------------------------------------------- Formulario de pedido
 
-    /** Id del cliente elegido en la pantalla de pedidos; null para usar el último registrado. */
-    private val idClienteElegido: MutableStateFlow<Int?> = MutableStateFlow(null)
+    private val formularioPedidoActual: MutableStateFlow<FormularioPedido> = MutableStateFlow(FormularioPedido())
 
-    private val _clienteSeleccionado: MutableLiveData<Cliente?> = MutableLiveData(null)
-    /** A nombre de quién se registran los pedidos: el elegido o, por defecto, el último cliente registrado. */
-    val clienteSeleccionado: LiveData<Cliente?> = _clienteSeleccionado
+    private val _formularioPedido: MutableLiveData<FormularioPedido> = MutableLiveData(FormularioPedido())
+    val formularioPedido: LiveData<FormularioPedido> = _formularioPedido
+
+    private val _validacionPedido: MutableLiveData<ValidacionPedido> = MutableLiveData(ValidacionPedido())
+    /** Errores de cada campo y total del pedido; se recalcula en cada cambio (validación en tiempo real). */
+    val validacionPedido: LiveData<ValidacionPedido> = _validacionPedido
 
     private val _catalogo: MutableLiveData<List<ProductoDisponible>> = MutableLiveData(emptyList())
     val catalogo: LiveData<List<ProductoDisponible>> = _catalogo
 
-    private val _pedidos: MutableLiveData<List<Pedido>> = MutableLiveData(emptyList())
-    val pedidos: LiveData<List<Pedido>> = _pedidos
+    private val _pedidoConfirmado: MutableLiveData<Int?> = MutableLiveData(null)
+    /** Id del último pedido confirmado, para que la vista lo abra en el listado; null cuando ya se atendió. */
+    val pedidoConfirmado: LiveData<Int?> = _pedidoConfirmado
 
     val promocionVigente: Boolean = productoRepositorio.promocionVigente()
 
     init {
         observar(clienteRepositorio.clientes, _clientes)
-        observar(pedidoRepositorio.pedidos, _pedidos)
         observar(productoRepositorio.catalogo, _catalogo)
+        observar(formularioPedidoActual, _formularioPedido)
         observar(
-            combine(clienteRepositorio.clientes, idClienteElegido) { clientes, id -> clientes.find { it.id == id } ?: clientes.lastOrNull() },
-            _clienteSeleccionado,
+            combine(formularioPedidoActual, clienteRepositorio.clientes, productoRepositorio.catalogo) { formulario, clientes, catalogo ->
+                formulario.validar(clientes, catalogo)
+            },
+            _validacionPedido,
         )
         conProgreso(MENSAJE_CARGANDO) {
             clienteRepositorio.cargar()
-            pedidoRepositorio.cargar()
             productoRepositorio.cargar()
             null
         }
@@ -108,15 +111,32 @@ class RegistroViewModel(
         Aviso("Cliente ${cliente.nombre} registrado${advertencias(cliente)}")
     }
 
-    fun seleccionarCliente(cliente: Cliente) {
-        idClienteElegido.value = cliente.id
+    fun actualizarPedido(formulario: FormularioPedido) {
+        formularioPedidoActual.value = formulario
     }
 
-    /** Realiza un pedido de una unidad de [producto] a nombre del [clienteSeleccionado]. */
-    fun pedir(producto: Producto) = conProgreso(MENSAJE_PEDIDO) {
-        val cliente: Cliente = _clienteSeleccionado.value ?: throw ErrorNegocio("Elige un cliente antes de hacer un pedido")
-        val pedido: Pedido = pedidoRepositorio.realizarPedido(cliente, producto)
-        Aviso("Pedido #${pedido.id} de ${cliente.nombre} confirmado: ${producto.nombre} · total ${Formato.precio(pedido.total)}")
+    fun seleccionarCliente(cliente: Cliente) {
+        actualizarPedido(formularioPedidoActual.value.copy(idCliente = cliente.id))
+    }
+
+    /** Confirma el pedido del formulario si es válido; si lo logra, limpia el formulario (conserva el cliente). */
+    fun confirmarPedido() = conProgreso(MENSAJE_PEDIDO) {
+        val formulario: FormularioPedido = formularioPedidoActual.value
+        val validacion: ValidacionPedido = formulario.validar(clienteRepositorio.clientes.value, productoRepositorio.catalogo.value)
+        val cliente: Cliente = validacion.cliente ?: throw ErrorNegocio(validacion.errorCliente ?: "Elige un cliente")
+        val producto: ProductoDisponible = validacion.producto ?: throw ErrorNegocio("Elige un producto")
+        validacion.errores.firstOrNull()?.let { throw ErrorNegocio(it) }
+        val cantidad: Int = validacion.cantidad ?: throw ErrorNegocio("Ingresa la cantidad")
+
+        val pedido: FichaPedido = pedidoRepositorio.realizarPedido(cliente, producto.producto, cantidad, validacion.notas)
+        formularioPedidoActual.value = FormularioPedido(idCliente = formulario.idCliente)
+        _pedidoConfirmado.value = pedido.id
+        Aviso("Pedido #${pedido.id} de ${cliente.nombre} confirmado: ${pedido.detalle} · total ${Formato.precio(pedido.total)}")
+    }
+
+    /** La vista llama a esta función después de abrir el pedido confirmado. */
+    fun confirmacionAtendida() {
+        _pedidoConfirmado.value = null
     }
 
     /** Explica qué datos de contacto se reemplazaron por el valor predeterminado por no ser válidos. */
