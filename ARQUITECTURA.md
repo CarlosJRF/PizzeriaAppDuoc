@@ -17,26 +17,28 @@ La app sigue el patrón **Modelo – Vista – ViewModel**. Cada capa solo conoc
 | `:utilidades` | (apoyo)              | Validaciones, formato de precios y fechas, hash de contraseñas, `ErrorNegocio`. |
 | `:datos`      | **Modelo**           | Entidades, fuentes de datos, servicios de negocio y repositorios. Kotlin puro, sin Android. |
 | `:ui`         | **Vista + ViewModel** | Pantallas con Jetpack Compose y los tres ViewModels. |
-| `:app`        | (arranque)           | `PizzeriaApp` (crea los repositorios) y `MainActivity` (crea los ViewModels). |
+| `:app`        | Componentes Android  | `PizzeriaApp`, una Activity por sección, Service, Content Provider, Broadcast Receiver e intents. |
 
 ## Modelo (`:datos`)
 
 | Paquete       | Responsabilidad (una por clase) |
 |---------------|---------------------------------|
-| `modelo`      | Entidades y sus propias reglas: `Cliente`, `Producto` (y subclases), `Pedido` (estados, notas, totales), `ProductoDisponible` (texto de disponibilidad, agotado). |
+| `modelo`      | Entidades y sus propias reglas: `Cliente`, `Producto` (y subclases), `Pedido` (estados, notas, totales), `ProductoDisponible` (texto de disponibilidad, agotado). `FichaPedido` y `FichaRepartidor`: fotos inmutables que exponen los repositorios (al cambiar un estado se emite una ficha nueva y la UI se redibuja). |
 | `fuente`      | Datos persistentes; hoy son listas en memoria: `UsuariosEnMemoria`, `ProductosEnMemoria`, `PedidosEnMemoria`, `StockEnMemoria`, `DatosIniciales`. Solo guardan y buscan. |
-| `servicio`    | Reglas de negocio: `UsuarioServicio` (registro e inicio de sesión), `InventarioServicio` (stock por ingredientes), `PedidoServicio` (carrito, confirmación, cancelación), `RepartoServicio`, `ReporteDiario`, `ResumenPedido`. `ServiciosPizzeria` los arma juntos. |
-| `repositorio` | Intermediarios entre los datos y el ViewModel. **Interfaces** `ClienteRepositorio`, `ProductoRepositorio`, `PedidoRepositorio`; implementaciones locales en `RepositoriosLocales.kt`; `AccesoDatos` ejecuta las operaciones fuera del hilo principal, de a una, y avisa los cambios; `ContenedorRepositorios` crea todo y entrega las interfaces. |
+| `servicio`    | Reglas de negocio: `UsuarioServicio` (registro e inicio de sesión), `InventarioServicio` (stock por ingredientes), `PedidoServicio` (carrito, confirmación, cancelación), `RepartoServicio`, `ReporteDiario`, `ResumenPedido`, `Notificador` (textos de las notificaciones), `ExportacionPedidos` (columnas y CSV que se comparten con otras apps). `ServiciosPizzeria` los arma juntos. |
+| `repositorio` | Intermediarios entre los datos y el ViewModel (y los componentes Android). **Interfaces** `ClienteRepositorio`, `ProductoRepositorio`, `PedidoRepositorio` (realizar, actualizar estado, entregar, cancelar), `RepartidorRepositorio`; implementaciones locales en `RepositoriosLocales.kt`; `AccesoDatos` ejecuta las operaciones fuera del hilo principal, de a una, y avisa los cambios; `ContenedorRepositorios` crea todo y entrega las interfaces. |
 
 ## ViewModel (`:ui`)
 
 | ViewModel            | Pantallas         | Responsabilidad |
 |----------------------|-------------------|-----------------|
 | `MainViewModel`      | Inicio            | Carga los datos y mantiene el `ResumenSistema` (clientes, pedidos, último cliente); botón "Generar resumen"; promoción vigente. |
-| `RegistroViewModel`  | Clientes, Pedidos | Estado del formulario de cliente, registro y advertencias; cliente elegido para el pedido, catálogo para pedir y pedidos realizados. |
+| `RegistroViewModel`  | Clientes, Nuevo pedido | Formulario de cliente (registro y advertencias) y formulario de pedido con validación en tiempo real (`FormularioPedido.validar`). |
+| `PedidosViewModel`   | Pedidos           | Listado de pedidos; actualizar (siguiente etapa), cancelar y destacar un pedido (enlace o notificación). |
+| `SeguimientoViewModel` | Repartidores    | Disponibilidad de cada repartidor, pedidos en camino y registro de entregas. |
 | `ConsultaViewModel`  | Productos         | Catálogo con disponibilidad y filtro por categoría. |
 
-Los tres heredan de `ViewModelConProgreso`, que concentra lo común: mensaje de progreso ("Cargando datos...", etc.), avisos de una sola vez para el Snackbar y conversión de los errores de negocio en avisos.
+Todos heredan de `ViewModelConProgreso`, que concentra lo común: mensaje de progreso ("Cargando datos...", etc.), avisos de una sola vez para el Snackbar y conversión de los errores de negocio en avisos.
 
 ## Vista (`:ui`)
 
@@ -45,7 +47,42 @@ Cada pantalla tiene dos funciones:
 - `RutaX(viewModel)`: observa el `LiveData` del ViewModel y le pasa las acciones. No tiene lógica.
 - `PantallaX(datos, callbacks)`: solo dibuja lo que recibe. Se puede previsualizar y probar sin ViewModel.
 
-`AppPizzeria` contiene la barra superior, la navegación (estado de la vista guardado con `rememberSaveable`), el indicador de progreso y los avisos de los tres ViewModels.
+`MarcoPantalla` es la estructura común (barra superior con menú, indicador de progreso, Snackbar de avisos y botón flotante). La vista no navega: avisa `onNavegar(Pantalla)` y la Activity decide.
+
+### Diseño (Material 3)
+
+- Paleta cálida propia en `ui/theme` (rojo tomate primario, naranja secundario, amarillo queso terciario), en claro y oscuro. No se usa color dinámico para mantener la identidad de la marca.
+- Pantalla principal: `Image` con el logotipo (`ui/res/drawable/logo_pizzeria.xml`), textos de bienvenida y resumen, y botones a Nuevo pedido, Pedidos, Clientes, Repartidores y Productos.
+- Adaptable: con 600dp de ancho o más (tablet, horizontal) la pantalla principal pasa a dos columnas (`BoxWithConstraints`); las listas se limitan a 640dp centradas (`ListaPantalla`).
+- Formulario de pedido: `OutlinedTextField` y listas desplegables con error por campo (`isError` + `supportingText`), total calculado al vuelo y botón Confirmar habilitado solo si todo es válido.
+- Listado de pedidos: `LazyColumn`; cada tarjeta tiene el nombre del cliente (título), el estado (etiqueta de color) y botones para actualizar, cancelar (con confirmación) y compartir.
+
+## Componentes Android (`:app`)
+
+| Componente | Clase | Qué hace |
+|------------|-------|----------|
+| Activities | `actividades/*Activity` | `MainActivity` (principal), `NuevoPedidoActivity` (formulario), `PedidosActivity` (gestión de pedidos), `ClientesActivity`, `RepartidoresActivity` (seguimiento de repartidores) y `ProductosActivity`. `ActividadBase` concentra lo común. |
+| Intents explícitos | `intents/Navegacion` | Cada `Pantalla` tiene su Activity; los botones y el menú la abren con `Intent(context, XActivity::class.java)`. Al confirmar un pedido se abre `PedidosActivity` con el extra `EXTRA_ID_PEDIDO`. |
+| Intents implícitos | `intents/IntentsImplicitos` | Compartir un pedido (`ACTION_SEND` con el comprobante, asunto y email del cliente), exportar los pedidos en CSV y llamar a un repartidor (`ACTION_DIAL`). |
+| Intent filter | `AndroidManifest.xml` | `PedidosActivity` acepta `VIEW` + `BROWSABLE` con `pizzeriaapp://pedido/{id}` (enlace externo de confirmación; ver `intents/EnlacePedido`). |
+| Service | `componentes/SeguimientoPedidosService` | Servicio en primer plano (tipo `dataSync`) que se inicia cuando un pedido sale en camino: notifica al cliente "va en camino" y "llegó", simula el recorrido y registra la entrega, aunque la app esté en segundo plano. Se detiene solo al no quedar pedidos en camino. |
+| Content Provider | `componentes/PedidosProvider` | `content://com.example.pizzeriaapp.pedidos/pedidos[/id][?estado=...]`, solo lectura. Lectura protegida con el permiso propio `LEER_PEDIDOS` (`dangerous`: el usuario lo aprueba) y escritura con `ESCRIBIR_PEDIDOS` (`signature`). La app lo usa para el botón Exportar. |
+| Broadcast Receiver | `componentes/ConexionWifiReceiver` | IntentFilter con `CONNECTIVITY_ACTION` y `WIFI_STATE_CHANGED_ACTION`; al conectarse a Wi-Fi sincroniza los pedidos y muestra un Toast, al desconectarse avisa. Se registra en código (`PizzeriaApp`) porque desde Android 8 estos broadcasts no llegan a receivers del manifest. |
+
+`PizzeriaApp` une los componentes: registra el receiver, inicia el servicio cuando aparece un pedido en camino y llama a `notifyChange` del provider cuando cambian los pedidos.
+
+### Probar los componentes a mano (con `adb`)
+
+```bash
+# Enlace externo de confirmación (intent filter)
+adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1"
+# Content Provider (adb tiene permiso; muestra todas las columnas)
+adb shell content query --uri content://com.example.pizzeriaapp.pedidos/pedidos
+# Broadcast Receiver: apagar y encender el Wi-Fi
+adb shell svc wifi disable && adb shell svc wifi enable
+```
+
+El servicio se ve al pasar un pedido a "En camino" (Pedidos → Marcar listo → Enviar a reparto) y salir de la app: llega la notificación "va en camino" y, 30 segundos después, "llegó".
 
 ## SOLID y KISS aplicados
 

@@ -75,7 +75,7 @@ class RepositoriosLocalesTest {
         val pedido = repositorios.pedidoRepositorio.realizarPedido(ana, margarita, cantidad = 2)
 
         assertEquals(EstadoPedido.EN_PREPARACION, pedido.estado)
-        assertEquals(2, pedido.cantidadDe(margarita))
+        assertEquals("2 x ${margarita.nombre}", pedido.detalle)
         assertEquals(listOf(pedido), repositorios.pedidoRepositorio.pedidos.value)
         val despues: ProductoDisponible = repositorios.productoRepositorio.catalogo.value.first { it.producto == margarita }
         assertEquals(antes.unidades - 2, despues.unidades)
@@ -90,7 +90,70 @@ class RepositoriosLocalesTest {
         val pedido = repositorios.pedidoRepositorio.realizarPedido(ana, margarita)
 
         assertEquals(listOf(pedido), repositorios.pedidoRepositorio.pedidos.value)
-        assertEquals(1, pedido.cantidadUnidades, "el intento fallido no quedó en el carrito")
+        assertEquals(1, pedido.unidades, "el intento fallido no quedó en el carrito")
+    }
+
+    @Test
+    fun `actualizar el estado recorre todas las etapas y el flujo observable cambia en cada una`() = runTest {
+        val repositorios = contenedor()
+        val pedidos = repositorios.pedidoRepositorio
+        val id: Int = pedidos.realizarPedido(repositorios.registrarAna(), margarita, notas = "sin albahaca").id
+
+        assertEquals("Listo", pedidos.actualizarEstado(id).estadoVisible)
+        assertEquals("Listo", pedidos.pedidos.value.single().estadoVisible, "la ficha nueva reemplaza a la anterior")
+
+        val enCamino = pedidos.actualizarEstado(id)
+        assertTrue(enCamino.enCamino)
+        assertEquals("Camila Rojas", enCamino.repartidor, "sale con el repartidor disponible más cercano")
+        val camila = repositorios.repartidorRepositorio.repartidores.value.first { it.nombre == "Camila Rojas" }
+        assertFalse(camila.disponible)
+        assertEquals(id, camila.pedidoEnCurso?.id)
+
+        val entregado = pedidos.actualizarEstado(id)
+        assertEquals("Entregado", entregado.estadoVisible)
+        assertEquals("sin albahaca", entregado.notas)
+        assertTrue(repositorios.repartidorRepositorio.repartidores.value.first { it.nombre == "Camila Rojas" }.disponible)
+        assertFailsWith<ErrorNegocio> { pedidos.actualizarEstado(id) }
+    }
+
+    @Test
+    fun `entregar solo acepta pedidos en camino`() = runTest {
+        val repositorios = contenedor()
+        val id: Int = repositorios.pedidoRepositorio.realizarPedido(repositorios.registrarAna(), margarita).id
+
+        assertFailsWith<ErrorNegocio> { repositorios.pedidoRepositorio.entregar(id) }
+        repositorios.pedidoRepositorio.actualizarEstado(id) // listo
+        repositorios.pedidoRepositorio.actualizarEstado(id) // en camino
+
+        assertTrue(repositorios.pedidoRepositorio.entregar(id).entregado)
+    }
+
+    @Test
+    fun `cancelar un pedido en preparacion lo quita y devuelve el stock`() = runTest {
+        val repositorios = contenedor()
+        val ana = repositorios.registrarAna()
+        repositorios.productoRepositorio.cargar()
+        val antes: Int = repositorios.productoRepositorio.catalogo.value.first { it.producto == margarita }.unidades
+        val cancelado: Int = repositorios.pedidoRepositorio.realizarPedido(ana, margarita, cantidad = 3).id
+        val listo: Int = repositorios.pedidoRepositorio.realizarPedido(ana, margarita).id
+        repositorios.pedidoRepositorio.actualizarEstado(listo)
+
+        repositorios.pedidoRepositorio.cancelar(cancelado)
+
+        assertEquals(listOf(listo), repositorios.pedidoRepositorio.pedidos.value.map { it.id })
+        assertEquals(antes - 1, repositorios.productoRepositorio.catalogo.value.first { it.producto == margarita }.unidades)
+        assertFailsWith<ErrorNegocio>("un pedido listo ya no se cancela") { repositorios.pedidoRepositorio.cancelar(listo) }
+        assertFailsWith<ErrorNegocio> { repositorios.pedidoRepositorio.cancelar(999) }
+    }
+
+    @Test
+    fun `notas demasiado largas se rechazan como error de negocio`() = runTest {
+        val repositorios = contenedor()
+
+        assertFailsWith<ErrorNegocio> {
+            repositorios.pedidoRepositorio.realizarPedido(repositorios.registrarAna(), margarita, notas = "x".repeat(201))
+        }
+        assertTrue(repositorios.pedidoRepositorio.pedidos.value.isEmpty())
     }
 
     @Test

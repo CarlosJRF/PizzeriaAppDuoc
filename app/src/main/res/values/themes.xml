@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.PizzeriaApp" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Tema de las ventanas (antes de que Compose dibuje): fondo crema para que no haya destellos blancos -->
+    <style name="Theme.PizzeriaApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/crema</item>
+        <item name="android:colorAccent">@color/tomate</item>
+    </style>
 </resources>

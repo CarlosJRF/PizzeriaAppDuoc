@@ -20,4 +20,5 @@ class ContenedorRepositorios(
     val clienteRepositorio: ClienteRepositorio = ClienteRepositorioLocal(datos)
     val productoRepositorio: ProductoRepositorio = ProductoRepositorioLocal(datos, reloj)
     val pedidoRepositorio: PedidoRepositorio = PedidoRepositorioLocal(datos)
+    val repartidorRepositorio: RepartidorRepositorio = RepartidorRepositorioLocal(datos)
 }

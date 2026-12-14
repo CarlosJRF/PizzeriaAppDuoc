@@ -1,10 +1,14 @@
 package com.example.pizzeriaapp.repositorio
 
 import com.example.pizzeriaapp.modelo.Cliente
+import com.example.pizzeriaapp.modelo.EstadoPedido
+import com.example.pizzeriaapp.modelo.FichaPedido
+import com.example.pizzeriaapp.modelo.FichaRepartidor
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.modelo.Promociones
+import com.example.pizzeriaapp.servicio.ServiciosPizzeria
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,26 +50,69 @@ internal class ProductoRepositorioLocal(private val datos: AccesoDatos, private 
 
 internal class PedidoRepositorioLocal(private val datos: AccesoDatos) : PedidoRepositorio {
 
-    private val _pedidos: MutableStateFlow<List<Pedido>> = MutableStateFlow(emptyList())
-    override val pedidos: StateFlow<List<Pedido>> = _pedidos.asStateFlow()
+    private val _pedidos: MutableStateFlow<List<FichaPedido>> = MutableStateFlow(emptyList())
+    override val pedidos: StateFlow<List<FichaPedido>> = _pedidos.asStateFlow()
 
     init {
-        datos.alCambiar { servicios -> _pedidos.value = servicios.pedidos.todosLosPedidos() }
+        datos.alCambiar { servicios -> _pedidos.value = servicios.fichasPedidos() }
     }
 
     override suspend fun cargar() = datos.ejecutar { }
 
-    override suspend fun realizarPedido(cliente: Cliente, producto: Producto, cantidad: Int): Pedido =
+    override suspend fun realizarPedido(cliente: Cliente, producto: Producto, cantidad: Int, notas: String?): FichaPedido =
         datos.ejecutar { servicios ->
             val pedidoServicio = servicios.pedidos
             val pedido: Pedido = pedidoServicio.pedidoActual(cliente)
             try {
                 pedidoServicio.agregarProducto(pedido, producto, cantidad)
-                pedidoServicio.confirmar(pedido)
+                pedidoServicio.confirmar(pedido, notas)
             } catch (e: ErrorNegocio) {
                 if (pedido.estado == null) pedidoServicio.cancelar(pedido) // no dejar el carrito a medias
                 throw e
+            } catch (e: IllegalArgumentException) { // por ejemplo, notas demasiado largas
+                if (pedido.estado == null) pedidoServicio.cancelar(pedido)
+                throw ErrorNegocio(e.message ?: "Datos del pedido no válidos")
             }
-            pedido
+            FichaPedido.de(pedido)
         }
+
+    override suspend fun actualizarEstado(idPedido: Int): FichaPedido = datos.ejecutar { servicios ->
+        val pedido: Pedido = servicios.pedidos.buscarPedido(idPedido)
+        when (pedido.estado) {
+            null -> throw ErrorNegocio("El pedido #$idPedido aún no está confirmado")
+            EstadoPedido.EN_PREPARACION -> servicios.pedidos.marcarListo(pedido)
+            EstadoPedido.LISTO -> servicios.reparto.asignar(pedido)
+            EstadoPedido.EN_CAMINO -> servicios.reparto.entregar(pedido)
+        }
+        FichaPedido.de(pedido)
+    }
+
+    override suspend fun entregar(idPedido: Int): FichaPedido = datos.ejecutar { servicios ->
+        val pedido: Pedido = servicios.pedidos.buscarPedido(idPedido)
+        if (pedido.estado != EstadoPedido.EN_CAMINO) throw ErrorNegocio("El pedido #$idPedido no está en camino")
+        servicios.reparto.entregar(pedido)
+        FichaPedido.de(pedido)
+    }
+
+    override suspend fun cancelar(idPedido: Int) = datos.ejecutar { servicios ->
+        servicios.pedidos.cancelar(servicios.pedidos.buscarPedido(idPedido))
+    }
 }
+
+internal class RepartidorRepositorioLocal(private val datos: AccesoDatos) : RepartidorRepositorio {
+
+    private val _repartidores: MutableStateFlow<List<FichaRepartidor>> = MutableStateFlow(emptyList())
+    override val repartidores: StateFlow<List<FichaRepartidor>> = _repartidores.asStateFlow()
+
+    init {
+        datos.alCambiar { servicios ->
+            val pedidos: List<FichaPedido> = servicios.fichasPedidos()
+            _repartidores.value = servicios.reparto.repartidores().map { FichaRepartidor.de(it, pedidos) }
+        }
+    }
+
+    override suspend fun cargar() = datos.ejecutar { }
+}
+
+/** Fichas de los pedidos confirmados (sin carritos), del más antiguo al más reciente. */
+private fun ServiciosPizzeria.fichasPedidos(): List<FichaPedido> = pedidos.todosLosPedidos().map { FichaPedido.de(it) }

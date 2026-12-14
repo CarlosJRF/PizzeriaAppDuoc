@@ -7,6 +7,7 @@ import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.ui.comun.Aviso
 import com.example.pizzeriaapp.ui.registro.FormularioCliente
+import com.example.pizzeriaapp.ui.registro.FormularioPedido
 import com.example.pizzeriaapp.ui.registro.RegistroViewModel
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -42,12 +44,13 @@ class RegistroViewModelTest : PruebaViewModel() {
     }
 
     @Test
-    fun `al crearse carga los tres repositorios y expone el catalogo`() = runTest(despachador) {
+    fun `al crearse carga clientes y catalogo`() = runTest(despachador) {
         val viewModel = cargado()
 
-        assertEquals(listOf(1, 1, 1), listOf(clientes.cargas, pedidos.cargas, productos.cargas))
+        assertEquals(listOf(1, 1), listOf(clientes.cargas, productos.cargas))
         assertEquals(productos.catalogo.value, viewModel.catalogo.value)
-        assertNull(viewModel.clienteSeleccionado.value, "sin clientes no hay a quién pedir")
+        assertNull(viewModel.validacionPedido.value?.cliente, "sin clientes no hay a quién pedir")
+        assertNotNull(viewModel.validacionPedido.value?.errorCliente)
     }
 
     @Test
@@ -101,39 +104,81 @@ class RegistroViewModelTest : PruebaViewModel() {
         val viewModel = cargado()
         registrar(viewModel, formularioAna)
         registrar(viewModel, formularioAna.copy(nombre = "Luis Soto", email = "luis@duoc.cl"))
-        assertEquals("Luis Soto", viewModel.clienteSeleccionado.value?.nombre)
+        assertEquals("Luis Soto", viewModel.validacionPedido.value?.cliente?.nombre)
 
         val ana: Cliente = viewModel.clientes.value!!.first()
         viewModel.seleccionarCliente(ana)
         advanceUntilIdle()
 
-        assertEquals(ana, viewModel.clienteSeleccionado.value)
+        assertEquals(ana, viewModel.validacionPedido.value?.cliente)
     }
 
     @Test
-    fun `pedir registra el pedido del cliente seleccionado`() = runTest(despachador) {
+    fun `el formulario de pedido se valida en tiempo real`() = runTest(despachador) {
         val viewModel = cargado()
         registrar(viewModel, formularioAna)
 
-        viewModel.pedir(margarita)
-        assertEquals(RegistroViewModel.MENSAJE_PEDIDO, viewModel.progreso.value)
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id, cantidad = "abc"))
         advanceUntilIdle()
+        assertEquals("Ingresa solo números enteros", viewModel.validacionPedido.value?.errorCantidad)
+        assertFalse(viewModel.validacionPedido.value!!.esValido)
 
-        val pedido = viewModel.pedidos.value!!.single()
-        assertEquals("Ana Pérez", pedido.cliente.nombre)
-        assertFalse(viewModel.aviso.value!!.esError)
-        assertTrue(viewModel.aviso.value!!.texto.startsWith("Pedido #1 de Ana Pérez confirmado"))
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id, cantidad = "11"))
+        advanceUntilIdle()
+        assertEquals("Solo hay stock para 10 unidades", viewModel.validacionPedido.value?.errorCantidad)
+
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id, cantidad = "2"))
+        advanceUntilIdle()
+        assertTrue(viewModel.validacionPedido.value!!.esValido)
+        assertNotNull(viewModel.validacionPedido.value?.total)
     }
 
     @Test
-    fun `pedir sin clientes muestra un error`() = runTest(despachador) {
+    fun `confirmar registra el pedido, limpia el formulario y avisa el id`() = runTest(despachador) {
         val viewModel = cargado()
+        registrar(viewModel, formularioAna)
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id, cantidad = "2", notas = "  sin albahaca "))
 
-        viewModel.pedir(margarita)
+        viewModel.confirmarPedido()
+        assertEquals(RegistroViewModel.MENSAJE_PEDIDO, viewModel.progreso.value)
         advanceUntilIdle()
 
-        assertEquals(Aviso("Elige un cliente antes de hacer un pedido", esError = true), viewModel.aviso.value)
-        assertTrue(viewModel.pedidos.value!!.isEmpty())
+        val pedido = pedidos.pedidos.value.single()
+        assertEquals("Ana Pérez", pedido.cliente.nombre)
+        assertEquals("2 x ${margarita.nombre}", pedido.detalle)
+        assertEquals("sin albahaca", pedidos.ultimasNotas)
+        assertEquals(pedido.id, viewModel.pedidoConfirmado.value)
+        assertEquals(FormularioPedido(), viewModel.formularioPedido.value)
+        assertFalse(viewModel.aviso.value!!.esError)
+        assertTrue(viewModel.aviso.value!!.texto.startsWith("Pedido #1 de Ana Pérez confirmado"))
+
+        viewModel.confirmacionAtendida()
+        assertNull(viewModel.pedidoConfirmado.value)
+    }
+
+    @Test
+    fun `confirmar un formulario invalido muestra el error y no pide nada`() = runTest(despachador) {
+        val viewModel = cargado()
+        registrar(viewModel, formularioAna)
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id, cantidad = "0"))
+
+        viewModel.confirmarPedido()
+        advanceUntilIdle()
+
+        assertEquals(Aviso("La cantidad debe estar entre 1 y 100", esError = true), viewModel.aviso.value)
+        assertTrue(pedidos.pedidos.value.isEmpty())
+    }
+
+    @Test
+    fun `confirmar sin clientes muestra un error`() = runTest(despachador) {
+        val viewModel = cargado()
+        viewModel.actualizarPedido(FormularioPedido(idProducto = margarita.id))
+
+        viewModel.confirmarPedido()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.aviso.value!!.esError)
+        assertTrue(pedidos.pedidos.value.isEmpty())
     }
 
     @Test
@@ -142,10 +187,10 @@ class RegistroViewModelTest : PruebaViewModel() {
 
         viewModel.actualizarFormulario(formularioAna)
         viewModel.registrarCliente()
-        viewModel.pedir(margarita) // se ignora: todavía se está registrando
+        viewModel.confirmarPedido() // se ignora: todavía se está registrando
         advanceUntilIdle()
 
         assertEquals(1, viewModel.clientes.value?.size)
-        assertTrue(viewModel.pedidos.value!!.isEmpty())
+        assertTrue(pedidos.pedidos.value.isEmpty())
     }
 }

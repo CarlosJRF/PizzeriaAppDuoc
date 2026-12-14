@@ -1,3 +1,13 @@
 <resources>
-    <string name="app_name">PizzeriaApp</string>
+    <string name="app_name">DuocPizza</string>
+    <string name="titulo_pedidos">Pedidos</string>
+    <string name="titulo_nuevo_pedido">Nuevo pedido</string>
+    <string name="titulo_clientes">Clientes</string>
+    <string name="titulo_repartidores">Repartidores</string>
+    <string name="titulo_productos">Productos</string>
+
+    <string name="permiso_leer_pedidos">leer los pedidos de DuocPizza</string>
+    <string name="permiso_leer_pedidos_descripcion">Permite a la app leer los pedidos de la pizzería: cliente, productos, total y estado.</string>
+    <string name="permiso_escribir_pedidos">modificar los pedidos de DuocPizza</string>
+    <string name="permiso_escribir_pedidos_descripcion">Reservado para las apps de la pizzería.</string>
 </resources>
