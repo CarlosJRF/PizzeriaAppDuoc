@@ -1,8 +1,12 @@
 package com.example.pizzeriaapp.ui.comun
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.modelo.ProductoDisponible
+import com.example.pizzeriaapp.ui.Iconos
 import com.example.pizzeriaapp.util.Formato
 
 // Componentes de presentación que comparten varias pantallas. Solo dibujan lo que reciben.
@@ -196,4 +204,63 @@ fun <T> Selector(
             }
         }
     }
+}
+
+/** Duración de los fundidos (fade in / fade out) de la app: cortos para no hacer esperar al usuario. */
+const val DURACION_FUNDIDO_MS = 450
+
+/**
+ * Muestra el [contenido] con un fundido de entrada (fade in) la primera vez que aparece; si [visible] pasa a
+ * false, desaparece con un fundido de salida (fade out). Solo anima la opacidad: no cambia el tamaño de
+ * nada, así que no obliga a recalcular la disposición de la pantalla en cada cuadro.
+ */
+@Composable
+fun AparecerConFundido(
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    retrasoMs: Int = 0,
+    contenido: @Composable () -> Unit,
+) {
+    val estado: MutableTransitionState<Boolean> = remember { MutableTransitionState(false) }
+    estado.targetState = visible
+    AnimatedVisibility(
+        visibleState = estado,
+        modifier = modifier,
+        enter = fadeIn(tween(DURACION_FUNDIDO_MS, delayMillis = retrasoMs)),
+        exit = fadeOut(tween(DURACION_FUNDIDO_MS)),
+    ) {
+        contenido()
+    }
+}
+
+/** Fila de chips para elegir una opción (por ejemplo, el estado de los pedidos); se desplaza si no cabe. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> ChipsFiltro(opciones: List<T>, elegida: T, texto: (T) -> String, onElegir: (T) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        opciones.forEach { opcion ->
+            FilterChip(selected = opcion == elegida, onClick = { onElegir(opcion) }, label = { Text(texto(opcion)) })
+        }
+    }
+}
+
+/** Campo de búsqueda con el ícono de lupa y un botón para borrar lo escrito. */
+@Composable
+fun CampoBusqueda(etiqueta: String, valor: String, onCambio: (String) -> Unit) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onCambio,
+        label = { Text(etiqueta) },
+        singleLine = true,
+        leadingIcon = { Icon(Iconos.Buscar, contentDescription = null) },
+        trailingIcon = {
+            AnimatedVisibility(visible = valor.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                IconButton(onClick = { onCambio("") }) { Icon(Iconos.Cancelar, contentDescription = "Borrar búsqueda") }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

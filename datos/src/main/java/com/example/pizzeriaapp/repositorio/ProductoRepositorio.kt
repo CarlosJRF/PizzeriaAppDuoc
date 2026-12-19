@@ -14,4 +14,7 @@ interface ProductoRepositorio {
 
     /** ¿Está vigente hoy la promoción de temporada? */
     fun promocionVigente(): Boolean
+
+    /** Texto de la notificación de promociones para los clientes, o null si hoy no hay ninguna. */
+    fun mensajePromocion(): String? = null
 }

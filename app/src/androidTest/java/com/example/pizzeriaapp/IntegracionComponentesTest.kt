@@ -58,7 +58,10 @@ class IntegracionComponentesTest {
     private val repositorios: ContenedorRepositorios
         get() = (contexto.applicationContext as PizzeriaApp).repositorios
 
-    /** Concede el permiso de notificaciones antes de abrir la app, para que su diálogo no tape la pantalla. */
+    /**
+     * Concede el permiso de notificaciones antes de abrir la app, para que su diálogo no tape la pantalla, e
+     * inicia sesión como administrador.
+     */
     @get:Rule(order = 0)
     val permisoNotificaciones: TestRule = TestRule { base, _ ->
         object : Statement() {
@@ -66,6 +69,8 @@ class IntegracionComponentesTest {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     instrumentacion.uiAutomation.grantRuntimePermission(contexto.packageName, Manifest.permission.POST_NOTIFICATIONS)
                 }
+                // Las pantallas del personal exigen una sesión iniciada: se ingresa como administrador.
+                runBlocking { repositorios.sesionRepositorio.iniciarSesion("admin@duocpizza.cl", "admin123") }
                 base.evaluate()
             }
         }

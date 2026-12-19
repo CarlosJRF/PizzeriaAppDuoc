@@ -23,7 +23,11 @@ object Notificaciones {
 
     const val CANAL_PEDIDOS = "estado_pedidos"
     const val CANAL_SERVICIO = "seguimiento_reparto"
+    const val CANAL_PROMOCIONES = "promociones"
+    const val CANAL_CUENTA = "cuenta"
     const val ID_SERVICIO = 1
+    const val ID_PROMOCION = 2
+    const val ID_CODIGO = 3
 
     /** Cada pedido usa su propio id: el aviso "llegó" reemplaza al de "en camino" del mismo pedido. */
     private fun idDe(pedido: FichaPedido): Int = 1000 + pedido.id
@@ -39,6 +43,16 @@ object Notificaciones {
         gestor.createNotificationChannel(
             NotificationChannel(CANAL_SERVICIO, "Seguimiento del reparto", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Indica que la app sigue los pedidos en camino en segundo plano"
+            },
+        )
+        gestor.createNotificationChannel(
+            NotificationChannel(CANAL_PROMOCIONES, "Promociones", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Ofertas y promociones especiales para los clientes"
+            },
+        )
+        gestor.createNotificationChannel(
+            NotificationChannel(CANAL_CUENTA, "Cuenta", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Códigos para restablecer la contraseña"
             },
         )
     }
@@ -70,6 +84,36 @@ object Notificaciones {
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(idDe(pedido), notificacion)
+    }
+
+    /** Promoción especial para el cliente; al tocarla abre sus pedidos. */
+    fun avisarPromocion(context: Context, texto: String) {
+        if (!puedeNotificar(context)) return
+        val notificacion: Notification = NotificationCompat.Builder(context, CANAL_PROMOCIONES)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Promoción especial para ti")
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setCategory(NotificationCompat.CATEGORY_PROMO)
+            .setContentIntent(abrir(context, Navegacion.intent(context, Pantalla.MIS_PEDIDOS), ID_PROMOCION))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(ID_PROMOCION, notificacion)
+    }
+
+    /** "Correo" con el código de recuperación de contraseña (el envío de correos se simula con esta notificación). */
+    fun avisarCodigo(context: Context, para: String, texto: String) {
+        if (!puedeNotificar(context)) return
+        val notificacion: Notification = NotificationCompat.Builder(context, CANAL_CUENTA)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle("Código de recuperación para $para")
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setCategory(NotificationCompat.CATEGORY_EMAIL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(ID_CODIGO, notificacion)
     }
 
     /** En Android 13+ hace falta el permiso POST_NOTIFICATIONS (lo pide la pantalla principal). */

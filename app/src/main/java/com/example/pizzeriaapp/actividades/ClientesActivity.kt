@@ -15,6 +15,7 @@ class ClientesActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!sesionPermitida()) return
         mostrar(listOf(viewModel)) { RutaClientes(viewModel) }
     }
 }

@@ -16,6 +16,7 @@ class RepartidoresActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!sesionPermitida()) return
         mostrar(listOf(viewModel)) {
             RutaRepartidores(viewModel, onLlamar = { abrirExterno(IntentsImplicitos.llamar(it)) })
         }

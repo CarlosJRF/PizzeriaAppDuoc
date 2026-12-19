@@ -38,17 +38,30 @@
         android:theme="@style/Theme.PizzeriaApp">
 
         <!-- ============================ Activities ============================ -->
-        <!-- Pantalla principal: se abre desde el ícono de la app -->
+        <!-- Inicio de sesión y recuperación de contraseña: se abre desde el ícono de la app -->
         <activity
-            android:name=".actividades.MainActivity"
+            android:name=".actividades.LoginActivity"
             android:exported="true"
-            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Pantalla principal del personal: se abre al iniciar sesión -->
+        <activity
+            android:name=".actividades.MainActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Portal del cliente: estado e historial de sus pedidos -->
+        <activity
+            android:name=".actividades.MisPedidosActivity"
+            android:exported="false"
+            android:label="@string/titulo_mis_pedidos"
+            android:launchMode="singleTop" />
 
         <!-- Gestión de pedidos. singleTop: un enlace o una notificación reutiliza la pantalla si ya está abierta. -->
         <activity

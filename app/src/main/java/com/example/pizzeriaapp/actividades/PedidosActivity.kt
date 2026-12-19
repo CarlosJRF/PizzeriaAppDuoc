@@ -37,6 +37,7 @@ class PedidosActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!sesionPermitida()) return
         mostrar(
             viewModels = listOf(viewModel),
             acciones = {

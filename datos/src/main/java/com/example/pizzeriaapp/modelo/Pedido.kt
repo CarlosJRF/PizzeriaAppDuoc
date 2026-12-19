@@ -9,12 +9,16 @@ import java.time.LocalDateTime
  */
 class Pedido(
     val id: Int,
-    val cliente: Cliente,
+    cliente: Cliente,
     val fecha: LocalDateTime = LocalDateTime.now(),
 ) {
     companion object {
         const val LARGO_MAXIMO_NOTAS = 200
     }
+
+    /** Cliente del pedido. Cambia solo si se editan sus datos (ver PedidoServicio.actualizarCliente). */
+    var cliente: Cliente = cliente
+        internal set
 
     /** Unidades de cada producto (producto -> cantidad), en el orden en que se agregaron. */
     private val _cantidades: MutableMap<Producto, Int> = linkedMapOf()

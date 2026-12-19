@@ -5,6 +5,7 @@
     <string name="titulo_clientes">Clientes</string>
     <string name="titulo_repartidores">Repartidores</string>
     <string name="titulo_productos">Productos</string>
+    <string name="titulo_mis_pedidos">Mis pedidos</string>
 
     <string name="permiso_leer_pedidos">leer los pedidos de DuocPizza</string>
     <string name="permiso_leer_pedidos_descripcion">Permite a la app leer los pedidos de la pizzería: cliente, productos, total y estado.</string>

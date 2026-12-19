@@ -2,15 +2,18 @@ package com.example.pizzeriaapp.ui
 
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
+import com.example.pizzeriaapp.modelo.FichaCliente
 import com.example.pizzeriaapp.modelo.FichaPedido
 import com.example.pizzeriaapp.modelo.FichaRepartidor
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.ProductoDisponible
+import com.example.pizzeriaapp.modelo.Usuario
 import com.example.pizzeriaapp.repositorio.ClienteRepositorio
 import com.example.pizzeriaapp.repositorio.PedidoRepositorio
 import com.example.pizzeriaapp.repositorio.ProductoRepositorio
 import com.example.pizzeriaapp.repositorio.RepartidorRepositorio
+import com.example.pizzeriaapp.repositorio.SesionRepositorio
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -19,19 +22,82 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class ClienteRepositorioFalso(iniciales: List<Cliente> = emptyList()) : ClienteRepositorio {
     override val clientes: MutableStateFlow<List<Cliente>> = MutableStateFlow(iniciales)
+    override val fichas: MutableStateFlow<List<FichaCliente>> = MutableStateFlow(iniciales.map { FichaCliente.de(it, emptyList()) })
     var cargas: Int = 0
     /** Si no es null, [registrar] lanza este error (simula una regla de negocio que no se cumple). */
     var errorAlRegistrar: ErrorNegocio? = null
+    /** Ids de clientes con pedidos en curso: [eliminar] los rechaza. */
+    var conPedidosEnCurso: Set<Int> = emptySet()
+    private var ultimoId: Int = iniciales.maxOfOrNull { it.id } ?: 0
 
     override suspend fun cargar() {
         cargas++
     }
 
-    override suspend fun registrar(nombre: String, email: String, password: String, telefono: String, direccion: String): Cliente {
+    override suspend fun registrar(
+        nombre: String,
+        email: String,
+        password: String,
+        telefono: String,
+        direccion: String,
+        preferencias: String,
+    ): Cliente {
         errorAlRegistrar?.let { throw it }
-        val cliente = Cliente(clientes.value.size + 1, nombre, email, passwordHash = "hash", telefono, direccion)
-        clientes.value = clientes.value + cliente
+        val cliente = Cliente(++ultimoId, nombre, email, passwordHash = "hash", telefono, direccion, preferencias)
+        publicar(clientes.value + cliente)
         return cliente
+    }
+
+    override suspend fun actualizar(id: Int, nombre: String, email: String, telefono: String, direccion: String, preferencias: String): Cliente {
+        if (nombre.isBlank()) throw ErrorNegocio("El nombre es obligatorio")
+        val actual: Cliente = clientes.value.find { it.id == id } ?: throw ErrorNegocio("No existe un cliente con id $id")
+        val actualizado: Cliente = actual.conDatos(nombre, email, telefono, direccion, preferencias)
+        publicar(clientes.value.map { if (it.id == id) actualizado else it })
+        return actualizado
+    }
+
+    override suspend fun eliminar(id: Int) {
+        val cliente: Cliente = clientes.value.find { it.id == id } ?: throw ErrorNegocio("No existe un cliente con id $id")
+        if (id in conPedidosEnCurso) throw ErrorNegocio("No se puede eliminar a ${cliente.nombre}: tiene 1 pedido en curso")
+        publicar(clientes.value.filter { it.id != id })
+    }
+
+    private fun publicar(lista: List<Cliente>) {
+        clientes.value = lista
+        fichas.value = lista.map { FichaCliente.de(it, emptyList()) }
+    }
+}
+
+/** Sesión sin hashes: acepta las [credenciales] dadas y entrega siempre el mismo código de recuperación. */
+class SesionRepositorioFalso(private val credenciales: MutableMap<String, Pair<String, Usuario>> = mutableMapOf()) : SesionRepositorio {
+    override val usuario: MutableStateFlow<Usuario?> = MutableStateFlow(null)
+    val codigo: String = "123456"
+    private var codigoPendiente: String? = null
+
+    override suspend fun iniciarSesion(email: String, password: String): Usuario {
+        val (clave: String, usuario: Usuario) = credenciales[email.trim().lowercase()] ?: throw ErrorNegocio("Email o contraseña incorrectos")
+        if (clave != password) throw ErrorNegocio("Email o contraseña incorrectos")
+        this.usuario.value = usuario
+        return usuario
+    }
+
+    override fun cerrarSesion() {
+        usuario.value = null
+    }
+
+    override suspend fun solicitarRecuperacion(email: String): String? {
+        if (email.trim().lowercase() !in credenciales) return null
+        codigoPendiente = codigo
+        return codigo
+    }
+
+    override suspend fun restablecerPassword(email: String, codigo: String, nuevaPassword: String) {
+        if (codigoPendiente == null) throw ErrorNegocio("Solicita primero un código de recuperación")
+        if (codigo != codigoPendiente) throw ErrorNegocio("Código incorrecto; te quedan 2 intentos")
+        val clave: String = email.trim().lowercase()
+        val (_, usuario: Usuario) = credenciales.getValue(clave)
+        credenciales[clave] = nuevaPassword to usuario
+        codigoPendiente = null
     }
 }
 

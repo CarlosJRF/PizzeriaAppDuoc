@@ -11,11 +11,16 @@ class Cliente(
     id: Int,
     nombre: String,
     email: String,
-    /** Hash Argon2id en formato PHC (ver [Seguridad]); nunca la contraseña original. */
-    val passwordHash: String,
+    passwordHash: String,
     telefono: String,
     val direccion: String,
+    /** Preferencias de compra (por ejemplo, "sin cebolla, paga con tarjeta"); vacío si no indicó ninguna. */
+    val preferencias: String = "",
 ) : Usuario(id, nombre, telefono, email) {
+
+    /** Hash Argon2id en formato PHC (ver [Seguridad]); nunca la contraseña original. */
+    var passwordHash: String = passwordHash
+        private set
 
     /** Email al que se envían notificaciones, o null si se registró con el valor predeterminado. */
     val emailNotificaciones: String?
@@ -24,6 +29,14 @@ class Cliente(
     override fun descripcion(): String = "Cliente: ${super.descripcion()} · $direccion"
 
     override fun validarPassword(password: String): Boolean = Seguridad.verificarPassword(password, passwordHash)
+
+    override fun cambiarPasswordHash(nuevoHash: String) {
+        passwordHash = nuevoHash
+    }
+
+    /** Copia con los datos editables cambiados; conserva el id y la contraseña. */
+    fun conDatos(nombre: String, email: String, telefono: String, direccion: String, preferencias: String): Cliente =
+        Cliente(id, nombre, email, passwordHash, telefono, direccion, preferencias)
 
     /** Desestructuración: `val (nombre, email, telefono) = cliente`. */
     operator fun component1(): String = nombre

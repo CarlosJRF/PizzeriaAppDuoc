@@ -38,8 +38,14 @@ import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.FichaPedido
+import com.example.pizzeriaapp.modelo.FiltroEstado
+import com.example.pizzeriaapp.modelo.FiltroPedidos
+import com.example.pizzeriaapp.modelo.OrdenPedidos
 import com.example.pizzeriaapp.ui.Iconos
+import com.example.pizzeriaapp.ui.comun.CampoBusqueda
+import com.example.pizzeriaapp.ui.comun.ChipsFiltro
 import com.example.pizzeriaapp.ui.comun.ListaPantalla
+import com.example.pizzeriaapp.ui.comun.Selector
 import com.example.pizzeriaapp.ui.comun.Titulo
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import com.example.pizzeriaapp.util.Formato
@@ -48,7 +54,9 @@ import java.time.LocalDateTime
 /** Conecta el listado con su [PedidosViewModel]; compartir lo resuelve la Activity con un intent implícito. */
 @Composable
 fun RutaPedidos(viewModel: PedidosViewModel, onCompartir: (FichaPedido) -> Unit) {
-    val pedidos: List<FichaPedido> by viewModel.pedidos.observeAsState(emptyList())
+    val todos: List<FichaPedido> by viewModel.pedidos.observeAsState(emptyList())
+    val pedidos: List<FichaPedido> by viewModel.pedidosVisibles.observeAsState(emptyList())
+    val filtro: FiltroPedidos by viewModel.filtro.observeAsState(FiltroPedidos())
     val destacado: Int? by viewModel.destacado.observeAsState()
     val progreso: String? by viewModel.progreso.observeAsState()
     PantallaPedidos(
@@ -58,12 +66,19 @@ fun RutaPedidos(viewModel: PedidosViewModel, onCompartir: (FichaPedido) -> Unit)
         onActualizar = viewModel::actualizar,
         onCancelar = viewModel::cancelar,
         onCompartir = onCompartir,
+        totalPedidos = todos.size,
+        filtro = filtro,
+        onFiltro = viewModel::actualizarFiltro,
     )
 }
 
 /**
- * Pedidos registrados en una LazyColumn, del más reciente al más antiguo. Cada tarjeta tiene el nombre del
- * cliente (título), el estado (descripción breve) y botones para actualizar, cancelar y compartir el pedido.
+ * Pedidos en una LazyColumn, en el orden en que llegan (el ViewModel ya los filtró y ordenó). Arriba, si hay
+ * [filtro], la búsqueda, los chips de estado y el orden. Cada tarjeta tiene el nombre del cliente (título),
+ * el estado y botones para actualizar, cancelar y compartir el pedido; aparece y desaparece con un fundido.
+ *
+ * @param totalPedidos pedidos que hay en total (sin filtrar).
+ * @param filtro null para no mostrar los controles de filtro.
  */
 @Composable
 fun PantallaPedidos(
@@ -73,21 +88,33 @@ fun PantallaPedidos(
     onActualizar: (Int) -> Unit,
     onCancelar: (Int) -> Unit,
     onCompartir: (FichaPedido) -> Unit,
+    totalPedidos: Int = pedidos.size,
+    filtro: FiltroPedidos? = null,
+    onFiltro: (FiltroPedidos) -> Unit = {},
 ) {
-    val recientes: List<FichaPedido> = pedidos.asReversed()
+    val recientes: List<FichaPedido> = pedidos
     val lista: LazyListState = rememberLazyListState()
     var porCancelar: FichaPedido? by remember { mutableStateOf(null) } // diálogo de confirmación abierto
 
     LaunchedEffect(destacado, recientes.size) {
         val indice: Int = recientes.indexOfFirst { it.id == destacado }
-        if (indice >= 0) lista.animateScrollToItem(indice + 1) // +1: el título va primero
+        val encabezados: Int = if (filtro != null) 2 else 1 // título y filtros van antes de los pedidos
+        if (indice >= 0) lista.animateScrollToItem(indice + encabezados)
     }
 
     ListaPantalla(lista) {
-        item { Titulo("Pedidos registrados (${pedidos.size})") }
-        if (pedidos.isEmpty()) item { Text("Todavía no hay pedidos. Toma uno con el botón Nuevo pedido.") }
+        item {
+            val mostrados: String = if (pedidos.size == totalPedidos) "$totalPedidos" else "${pedidos.size} de $totalPedidos"
+            Titulo("Pedidos registrados ($mostrados)")
+        }
+        if (filtro != null) item { ControlesFiltro(filtro, onFiltro) }
+        when {
+            totalPedidos == 0 -> item { Text("Todavía no hay pedidos. Toma uno con el botón Nuevo pedido.") }
+            pedidos.isEmpty() -> item { Text("Ningún pedido cumple el filtro.") }
+        }
         items(recientes, key = { it.id }) { pedido ->
             TarjetaPedido(
+                modifier = Modifier.animateItem(),
                 pedido = pedido,
                 destacado = pedido.id == destacado,
                 habilitado = habilitado,
@@ -114,6 +141,22 @@ fun PantallaPedidos(
     }
 }
 
+/** Búsqueda, filtro por estado (chips) y orden de la lista. */
+@Composable
+private fun ControlesFiltro(filtro: FiltroPedidos, onFiltro: (FiltroPedidos) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CampoBusqueda("Buscar por cliente, número o producto", filtro.texto) { onFiltro(filtro.copy(texto = it)) }
+        ChipsFiltro(FiltroEstado.entries, filtro.estado, FiltroEstado::nombreVisible) { onFiltro(filtro.copy(estado = it)) }
+        Selector(
+            etiqueta = "Ordenar por",
+            opciones = OrdenPedidos.entries,
+            elegido = filtro.orden,
+            texto = OrdenPedidos::nombreVisible,
+            habilitado = true,
+        ) { onFiltro(filtro.copy(orden = it)) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaPedido(
@@ -123,9 +166,10 @@ private fun TarjetaPedido(
     onActualizar: () -> Unit,
     onCancelar: () -> Unit,
     onCompartir: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (destacado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -200,15 +244,16 @@ fun PantallaPedidosPreview() {
     PizzeriaAppTheme {
         PantallaPedidos(
             pedidos = listOf(
-                ficha(1, EstadoPedido.EN_CAMINO, "Camila Rojas", entregado = true),
-                ficha(2, EstadoPedido.LISTO),
                 ficha(3, EstadoPedido.EN_PREPARACION),
+                ficha(2, EstadoPedido.LISTO),
+                ficha(1, EstadoPedido.EN_CAMINO, "Camila Rojas", entregado = true),
             ),
             destacado = 3,
             habilitado = true,
             onActualizar = {},
             onCancelar = {},
             onCompartir = {},
+            filtro = FiltroPedidos(),
         )
     }
 }

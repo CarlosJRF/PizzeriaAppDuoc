@@ -61,6 +61,41 @@ object Iconos {
             "0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z",
     )
 
+    val Editar: ImageVector = icono(
+        "Editar",
+        "M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34" +
+            "c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z",
+    )
+    val Eliminar: ImageVector = icono("Eliminar", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")
+    val Historial: ImageVector = icono(
+        "Historial",
+        "M13,3c-4.97,0 -9,4.03 -9,9H1l3.89,3.89 0.07,0.14L9,12H6c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7" +
+            "c-1.93,0 -3.68,-0.79 -4.94,-2.06l-1.42,1.42C8.27,19.99 10.51,21 13,21c4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9z" +
+            "M12,8v5l4.28,2.54 0.72,-1.21 -3.5,-2.08V8H12z",
+    )
+    val Buscar: ImageVector = icono(
+        "Buscar",
+        "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +
+            "c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5" +
+            " 14,7.01 14,9.5 11.99,14 9.5,14z",
+    )
+    val Salir: ImageVector = icono(
+        "Salir",
+        "M10.09,15.59L11.5,17l5,-5 -5,-5 -1.41,1.41L12.67,11H3v2h9.67l-2.58,2.59zM19,3H5c-1.11,0 -2,0.9 -2,2v4h2V5h14v14H5v-4" +
+            "H3v4c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z",
+    )
+    val Candado: ImageVector = icono(
+        "Candado",
+        "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10" +
+            "c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 " +
+            "3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z",
+    )
+    val Correo: ImageVector = icono(
+        "Correo",
+        "M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6" +
+            "l8,5 8,-5v2z",
+    )
+
     /** Ícono de 24dp; Icon() lo tiñe con el color de contenido, así que el relleno negro es solo la forma. */
     private fun icono(nombre: String, trazo: String): ImageVector =
         ImageVector.Builder(name = nombre, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -77,4 +112,5 @@ val Pantalla.icono: ImageVector
         Pantalla.CLIENTES -> Iconos.Cliente
         Pantalla.REPARTIDORES -> Iconos.Repartidor
         Pantalla.PRODUCTOS -> Iconos.Productos
+        Pantalla.MIS_PEDIDOS -> Iconos.Historial
     }

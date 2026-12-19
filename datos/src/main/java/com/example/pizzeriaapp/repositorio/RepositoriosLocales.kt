@@ -2,12 +2,15 @@ package com.example.pizzeriaapp.repositorio
 
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
+import com.example.pizzeriaapp.modelo.FichaCliente
 import com.example.pizzeriaapp.modelo.FichaPedido
 import com.example.pizzeriaapp.modelo.FichaRepartidor
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.modelo.Promociones
+import com.example.pizzeriaapp.modelo.Usuario
+import com.example.pizzeriaapp.servicio.Notificador
 import com.example.pizzeriaapp.servicio.ServiciosPizzeria
 import com.example.pizzeriaapp.util.ErrorNegocio
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,14 +27,59 @@ internal class ClienteRepositorioLocal(private val datos: AccesoDatos) : Cliente
     private val _clientes: MutableStateFlow<List<Cliente>> = MutableStateFlow(emptyList())
     override val clientes: StateFlow<List<Cliente>> = _clientes.asStateFlow()
 
+    private val _fichas: MutableStateFlow<List<FichaCliente>> = MutableStateFlow(emptyList())
+    override val fichas: StateFlow<List<FichaCliente>> = _fichas.asStateFlow()
+
     init {
-        datos.alCambiar { servicios -> _clientes.value = servicios.usuarios.clientes() }
+        datos.alCambiar { servicios ->
+            _clientes.value = servicios.usuarios.clientes()
+            _fichas.value = servicios.fichasClientes()
+        }
     }
 
     override suspend fun cargar() = datos.ejecutar { }
 
-    override suspend fun registrar(nombre: String, email: String, password: String, telefono: String, direccion: String): Cliente =
-        datos.ejecutar { servicios -> servicios.usuarios.registrar(nombre, email, password, telefono, direccion) }
+    override suspend fun registrar(
+        nombre: String,
+        email: String,
+        password: String,
+        telefono: String,
+        direccion: String,
+        preferencias: String,
+    ): Cliente = datos.ejecutar { servicios -> servicios.usuarios.registrar(nombre, email, password, telefono, direccion, preferencias) }
+
+    override suspend fun actualizar(id: Int, nombre: String, email: String, telefono: String, direccion: String, preferencias: String): Cliente =
+        datos.ejecutar { servicios -> servicios.actualizarCliente(id, nombre, email, telefono, direccion, preferencias) }
+
+    override suspend fun eliminar(id: Int) {
+        datos.ejecutar { servicios -> servicios.eliminarCliente(id) }
+    }
+}
+
+internal class SesionRepositorioLocal(private val datos: AccesoDatos) : SesionRepositorio {
+
+    private val _usuario: MutableStateFlow<Usuario?> = MutableStateFlow(null)
+    override val usuario: StateFlow<Usuario?> = _usuario.asStateFlow()
+
+    override suspend fun iniciarSesion(email: String, password: String): Usuario {
+        if (email.isBlank() || password.isEmpty()) throw ErrorNegocio("Ingresa tu email y tu contraseña")
+        val usuario: Usuario = datos.ejecutar { servicios -> servicios.usuarios.iniciarSesion(email.trim(), password) }
+        _usuario.value = usuario
+        return usuario
+    }
+
+    override fun cerrarSesion() {
+        _usuario.value = null
+    }
+
+    override suspend fun solicitarRecuperacion(email: String): String? {
+        if (email.isBlank()) throw ErrorNegocio("Ingresa el email con el que inicias sesión")
+        return datos.ejecutar { servicios -> servicios.usuarios.solicitarRecuperacion(email.trim()) }
+    }
+
+    override suspend fun restablecerPassword(email: String, codigo: String, nuevaPassword: String) {
+        datos.ejecutar { servicios -> servicios.usuarios.restablecerPassword(email.trim(), codigo, nuevaPassword) }
+    }
 }
 
 internal class ProductoRepositorioLocal(private val datos: AccesoDatos, private val reloj: Clock) : ProductoRepositorio {
@@ -46,6 +94,9 @@ internal class ProductoRepositorioLocal(private val datos: AccesoDatos, private 
     override suspend fun cargar() = datos.ejecutar { }
 
     override fun promocionVigente(): Boolean = Promociones.vigente(LocalDate.now(reloj))
+
+    override fun mensajePromocion(): String? =
+        Notificador.promocion(LocalDate.now(reloj), _catalogo.value.map { it.producto })
 }
 
 internal class PedidoRepositorioLocal(private val datos: AccesoDatos) : PedidoRepositorio {
@@ -62,7 +113,8 @@ internal class PedidoRepositorioLocal(private val datos: AccesoDatos) : PedidoRe
     override suspend fun realizarPedido(cliente: Cliente, producto: Producto, cantidad: Int, notas: String?): FichaPedido =
         datos.ejecutar { servicios ->
             val pedidoServicio = servicios.pedidos
-            val pedido: Pedido = pedidoServicio.pedidoActual(cliente)
+            // Se busca el cliente guardado: el que llega puede ser una copia anterior a una edición (o ya no existir).
+            val pedido: Pedido = pedidoServicio.pedidoActual(servicios.usuarios.buscarCliente(cliente.id))
             try {
                 pedidoServicio.agregarProducto(pedido, producto, cantidad)
                 pedidoServicio.confirmar(pedido, notas)

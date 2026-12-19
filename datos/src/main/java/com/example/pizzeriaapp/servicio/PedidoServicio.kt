@@ -100,6 +100,20 @@ class PedidoServicio(
 
     fun pedidosDe(cliente: Cliente): List<Pedido> = pedidos.listarPorCliente(cliente.id)
 
+    /** Pedidos confirmados del cliente que todavía no se entregan (en preparación, listos o en camino). */
+    fun pedidosEnCurso(idCliente: Int): List<Pedido> =
+        pedidos.listarPorCliente(idCliente).filter { it.estado != null && !it.entregado }
+
+    /** Después de editar un cliente, sus pedidos (también los entregados) muestran los datos nuevos. */
+    fun actualizarCliente(cliente: Cliente) {
+        pedidos.listarPorCliente(cliente.id).forEach { it.cliente = cliente }
+    }
+
+    /** Descarta el carrito sin confirmar del cliente, si tiene (por ejemplo, al eliminar al cliente). */
+    fun descartarCarrito(idCliente: Int) {
+        pedidos.listarPorCliente(idCliente).filter { it.estado == null }.forEach { cancelar(it) }
+    }
+
     /** Todos los pedidos confirmados (sin carritos). */
     fun todosLosPedidos(): List<Pedido> = pedidos.listar().filter { it.estado != null }
 

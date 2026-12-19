@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,8 @@ import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
  *
  * @param onVolver null en la pantalla principal (no hay a dónde volver).
  * @param onNavegar abre otra sección; la Activity lo resuelve con un intent explícito.
+ * @param secciones secciones del menú: las del personal o las de un cliente.
+ * @param onCerrarSesion si no es null, el menú ofrece "Cerrar sesión".
  */
 @Composable
 fun MarcoPantalla(
@@ -46,6 +49,8 @@ fun MarcoPantalla(
     onVolver: (() -> Unit)?,
     onNavegar: (Pantalla) -> Unit,
     modifier: Modifier = Modifier,
+    secciones: List<Pantalla> = Pantalla.SECCIONES_PERSONAL,
+    onCerrarSesion: (() -> Unit)? = null,
     acciones: @Composable RowScope.() -> Unit = {},
     botonFlotante: @Composable () -> Unit = {},
     contenido: @Composable () -> Unit,
@@ -59,7 +64,7 @@ fun MarcoPantalla(
 
     Scaffold(
         modifier = modifier,
-        topBar = { BarraSuperior(pantalla, onVolver, onNavegar, acciones) },
+        topBar = { BarraSuperior(pantalla, onVolver, onNavegar, acciones, secciones, onCerrarSesion) },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = botonFlotante,
     ) { innerPadding ->
@@ -72,7 +77,7 @@ fun MarcoPantalla(
 
 /** Muestra en el Snackbar cada aviso del ViewModel y le informa cuando ya se mostró. */
 @Composable
-private fun MostrarAvisos(viewModel: ViewModelConProgreso, snackbar: SnackbarHostState) {
+internal fun MostrarAvisos(viewModel: ViewModelConProgreso, snackbar: SnackbarHostState) {
     val aviso: Aviso? by viewModel.aviso.observeAsState()
     LaunchedEffect(aviso) {
         aviso?.let {
@@ -90,6 +95,8 @@ fun BarraSuperior(
     onVolver: (() -> Unit)?,
     onNavegar: (Pantalla) -> Unit,
     acciones: @Composable RowScope.() -> Unit = {},
+    secciones: List<Pantalla> = Pantalla.SECCIONES_PERSONAL,
+    onCerrarSesion: (() -> Unit)? = null,
 ) {
     var menuAbierto: Boolean by remember { mutableStateOf(false) }
     TopAppBar(
@@ -110,7 +117,7 @@ fun BarraSuperior(
             Box {
                 IconButton(onClick = { menuAbierto = true }) { Icon(Iconos.Menu, contentDescription = "Abrir menú") }
                 DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                    Pantalla.entries.forEach { destino ->
+                    secciones.forEach { destino ->
                         DropdownMenuItem(
                             text = { Text(destino.titulo) },
                             leadingIcon = { Icon(destino.icono, contentDescription = null) },
@@ -118,6 +125,17 @@ fun BarraSuperior(
                             onClick = {
                                 menuAbierto = false
                                 onNavegar(destino)
+                            },
+                        )
+                    }
+                    if (onCerrarSesion != null) {
+                        if (secciones.size > 1) HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Cerrar sesión") },
+                            leadingIcon = { Icon(Iconos.Salir, contentDescription = null) },
+                            onClick = {
+                                menuAbierto = false
+                                onCerrarSesion()
                             },
                         )
                     }

@@ -70,6 +70,10 @@ class Combo(
 
     override val promocion: Promocionable = Promocionable(porcentaje = 15, descripcion = "15% en combos")
 
+    /** Lo que se ahorra al comprar el combo en vez de cada producto por separado. */
+    val ahorro: Int
+        get() = componentes.entries.sumOf { (producto, unidades) -> producto.precio * unidades } - precio
+
     override fun detallarProducto(): String =
         "${super.detallarProducto()} · Incluye: ${componentes.entries.joinToString { "${it.value} x ${it.key.nombre}" }}"
 }

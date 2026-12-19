@@ -16,6 +16,7 @@ class NuevoPedidoActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!sesionPermitida()) return
         mostrar(listOf(viewModel)) {
             RutaNuevoPedido(viewModel) { idPedido ->
                 startActivity(Navegacion.intentPedido(this, idPedido))

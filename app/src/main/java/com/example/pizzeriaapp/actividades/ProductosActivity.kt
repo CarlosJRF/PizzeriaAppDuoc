@@ -15,6 +15,7 @@ class ProductosActivity : ActividadBase() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!sesionPermitida()) return
         mostrar(listOf(viewModel)) { RutaProductos(viewModel) }
     }
 }

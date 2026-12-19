@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.ContactoPredeterminado
+import com.example.pizzeriaapp.modelo.FichaCliente
 import com.example.pizzeriaapp.modelo.FichaPedido
+import com.example.pizzeriaapp.modelo.FiltroClientes
 import com.example.pizzeriaapp.modelo.ProductoDisponible
 import com.example.pizzeriaapp.repositorio.ClienteRepositorio
 import com.example.pizzeriaapp.repositorio.ContenedorRepositorios
@@ -27,14 +29,24 @@ data class FormularioCliente(
     val telefono: String = "",
     val direccion: String = "",
     val password: String = "",
+    /** Preferencias de compra: ingredientes que evita, forma de pago, horario de entrega, etc. */
+    val preferencias: String = "",
 ) {
+    companion object {
+        /** Formulario con los datos actuales de un cliente, para editarlo (la contraseña no se edita aquí). */
+        fun de(cliente: FichaCliente): FormularioCliente =
+            FormularioCliente(cliente.nombre, cliente.email, cliente.telefono, cliente.direccion, preferencias = cliente.preferencias)
+    }
+
     /** No muestra la contraseña (por ejemplo, si el formulario aparece en un log). */
-    override fun toString(): String = "FormularioCliente(nombre=$nombre, email=$email, telefono=$telefono, direccion=$direccion)"
+    override fun toString(): String =
+        "FormularioCliente(nombre=$nombre, email=$email, telefono=$telefono, direccion=$direccion, preferencias=$preferencias)"
 }
 
 /**
- * Lógica de presentación de los formularios de registro: el de clientes (estado del formulario,
- * registro y advertencias) y el de pedidos (cliente, producto, cantidad y notas, validados en tiempo real).
+ * Lógica de presentación de la gestión de clientes (registrar, editar, eliminar, buscar, ordenar y ver el
+ * historial de pedidos de cada uno) y del formulario de pedidos (cliente, producto, cantidad y notas,
+ * validados en tiempo real).
  */
 class RegistroViewModel(
     private val clienteRepositorio: ClienteRepositorio,
@@ -45,6 +57,8 @@ class RegistroViewModel(
 
     companion object {
         const val MENSAJE_REGISTRANDO = "Registrando cliente..."
+        const val MENSAJE_GUARDANDO = "Guardando cambios..."
+        const val MENSAJE_ELIMINANDO = "Eliminando cliente..."
         const val MENSAJE_PEDIDO = "Procesando pedido..."
 
         fun factory(repositorios: ContenedorRepositorios): ViewModelProvider.Factory = viewModelFactory {
@@ -61,6 +75,25 @@ class RegistroViewModel(
 
     private val _clientes: MutableLiveData<List<Cliente>> = MutableLiveData(emptyList())
     val clientes: LiveData<List<Cliente>> = _clientes
+
+    private val _idEditando: MutableLiveData<Int?> = MutableLiveData(null)
+    /** Id del cliente que se está editando en el formulario, o null si el formulario registra uno nuevo. */
+    val idEditando: LiveData<Int?> = _idEditando
+
+    private val filtroClientesActual: MutableStateFlow<FiltroClientes> = MutableStateFlow(FiltroClientes())
+
+    private val _filtroClientes: MutableLiveData<FiltroClientes> = MutableLiveData(FiltroClientes())
+    val filtroClientes: LiveData<FiltroClientes> = _filtroClientes
+
+    private val _fichasVisibles: MutableLiveData<List<FichaCliente>> = MutableLiveData(emptyList())
+    /** Clientes que cumplen el filtro (búsqueda), en el orden elegido. */
+    val fichasVisibles: LiveData<List<FichaCliente>> = _fichasVisibles
+
+    private val idHistorial: MutableStateFlow<Int?> = MutableStateFlow(null)
+
+    private val _historial: MutableLiveData<FichaCliente?> = MutableLiveData(null)
+    /** Cliente cuyo historial de pedidos está abierto, o null. Se actualiza si cambian sus pedidos. */
+    val historial: LiveData<FichaCliente?> = _historial
 
     // -------------------------------------------------------------------------------- Formulario de pedido
 
@@ -84,6 +117,9 @@ class RegistroViewModel(
 
     init {
         observar(clienteRepositorio.clientes, _clientes)
+        observar(filtroClientesActual, _filtroClientes)
+        observar(combine(clienteRepositorio.fichas, filtroClientesActual) { fichas, filtro -> filtro.aplicar(fichas) }, _fichasVisibles)
+        observar(combine(clienteRepositorio.fichas, idHistorial) { fichas, id -> fichas.find { it.id == id } }, _historial)
         observar(productoRepositorio.catalogo, _catalogo)
         observar(formularioPedidoActual, _formularioPedido)
         observar(
@@ -106,9 +142,57 @@ class RegistroViewModel(
     /** Registra al cliente del formulario; si lo logra, limpia el formulario y avisa si se corrigió algún dato. */
     fun registrarCliente() = conProgreso(MENSAJE_REGISTRANDO) {
         val datos: FormularioCliente = _formulario.value ?: FormularioCliente()
-        val cliente: Cliente = clienteRepositorio.registrar(datos.nombre, datos.email, datos.password, datos.telefono, datos.direccion)
+        val cliente: Cliente =
+            clienteRepositorio.registrar(datos.nombre, datos.email, datos.password, datos.telefono, datos.direccion, datos.preferencias)
         _formulario.value = FormularioCliente()
         Aviso("Cliente ${cliente.nombre} registrado${advertencias(cliente)}")
+    }
+
+    /** Botón del formulario: registra un cliente nuevo o guarda los cambios del que se está editando. */
+    fun guardarCliente() {
+        val id: Int? = _idEditando.value
+        if (id == null) registrarCliente() else actualizarCliente(id)
+    }
+
+    private fun actualizarCliente(id: Int) = conProgreso(MENSAJE_GUARDANDO) {
+        val datos: FormularioCliente = _formulario.value ?: FormularioCliente()
+        val cliente: Cliente =
+            clienteRepositorio.actualizar(id, datos.nombre, datos.email, datos.telefono, datos.direccion, datos.preferencias)
+        _idEditando.value = null
+        _formulario.value = FormularioCliente()
+        Aviso("Datos de ${cliente.nombre} actualizados${advertencias(cliente)}")
+    }
+
+    /** Carga los datos del cliente en el formulario para editarlos. */
+    fun editarCliente(cliente: FichaCliente) {
+        _idEditando.value = cliente.id
+        _formulario.value = FormularioCliente.de(cliente)
+    }
+
+    fun cancelarEdicion() {
+        _idEditando.value = null
+        _formulario.value = FormularioCliente()
+    }
+
+    /** Elimina al cliente (la vista pide confirmación antes). Falla con un aviso si tiene pedidos en curso. */
+    fun eliminarCliente(id: Int) = conProgreso(MENSAJE_ELIMINANDO) {
+        val nombre: String = clienteRepositorio.fichas.value.find { it.id == id }?.nombre ?: "#$id"
+        clienteRepositorio.eliminar(id)
+        if (_idEditando.value == id) cancelarEdicion()
+        if (idHistorial.value == id) idHistorial.value = null
+        Aviso("Cliente $nombre eliminado")
+    }
+
+    fun actualizarFiltroClientes(filtro: FiltroClientes) {
+        filtroClientesActual.value = filtro
+    }
+
+    fun verHistorial(idCliente: Int) {
+        idHistorial.value = idCliente
+    }
+
+    fun cerrarHistorial() {
+        idHistorial.value = null
     }
 
     fun actualizarPedido(formulario: FormularioPedido) {

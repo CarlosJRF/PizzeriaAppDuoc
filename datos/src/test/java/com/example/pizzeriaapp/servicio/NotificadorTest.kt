@@ -54,3 +54,18 @@ class NotificadorSeguimientoTest {
         assertEquals("Hola Ana, Camila Rojas entregó tu pedido (1 x Margarita). ¡Buen provecho!", Notificador.mensajeSeguimiento(entregado))
     }
 }
+
+class NotificadorPromocionTest {
+    private val catalogo = com.example.pizzeriaapp.fuente.DatosIniciales.productos
+
+    @Test
+    fun `en temporada avisa la promocion y fuera de ella el combo que mas ahorra`() {
+        val enNoviembre = Notificador.promocion(java.time.LocalDate.of(2026, 11, 10), catalogo)!!
+        kotlin.test.assertTrue(enNoviembre.startsWith("Promoción Noviembre Pizzero"))
+
+        // Combo Familiar: 14.990 + 2.490 + 3.490 = 20.970 por separado, el combo cuesta 18.990
+        val enDiciembre = Notificador.promocion(java.time.LocalDate.of(2026, 12, 19), catalogo)!!
+        kotlin.test.assertTrue(enDiciembre.startsWith("Oferta especial: Combo Familiar a \$18.990 (ahorras \$1.980)"), enDiciembre)
+        kotlin.test.assertNull(Notificador.promocion(java.time.LocalDate.of(2026, 12, 19), emptyList()))
+    }
+}

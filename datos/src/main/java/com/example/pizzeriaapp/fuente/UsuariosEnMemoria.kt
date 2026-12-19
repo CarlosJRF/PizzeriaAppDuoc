@@ -25,5 +25,11 @@ class UsuariosEnMemoria(usuariosIniciales: List<Usuario> = emptyList()) {
     fun buscarPorEmail(email: String): Usuario? =
         usuarios.values.find { it.email.equals(email.trim(), ignoreCase = true) }
 
+    fun buscarPorId(id: Int): Usuario? = usuarios[id]
+
+    fun eliminar(id: Int) {
+        usuarios.remove(id)
+    }
+
     fun listar(): List<Usuario> = usuarios.values.toList()
 }
